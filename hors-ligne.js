@@ -6,7 +6,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const c = await caches.open(NOM), vieux = () => c.match(e.request, { ignoreSearch: true });
-    try { const x = await Promise.race([fetch(e.request), new Promise((_, non) => setTimeout(non, 2500))]); if (x.ok) c.put(e.request, x.clone()); return x; } catch (_) { return await vieux() || fetch(e.request); }
+    try { const x = await Promise.race([fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' }), new Promise((_, non) => setTimeout(non, 2500))]); if (x.ok) c.put(e.request, x.clone()); return x; } catch (_) { return await vieux() || fetch(e.request); }
   })());
 });
 

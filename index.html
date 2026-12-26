@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>To Do Here</title>
+<meta name="description" content="Une liste de choses à faire, ici et maintenant. On écrit ou on dicte, le jour et l’heure sont compris, la liste se range toute seule.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="To Do Here">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="appli">
+<section id="alerte" role="alert" hidden><p></p><p></p><div><button type="button">fait</button><button type="button">dans une heure</button><button type="button">vu</button></div></section>
+<label id="frisson" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1>
+<p id="rien" hidden></p>
+<ul id="liste" aria-label="à faire"></ul>
+<div id="dessus"><div id="moment" role="group" aria-label="en ce moment"><button type="button" id="lieu"></button><button type="button" id="temps"></button><button type="button" id="energie"></button></div><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><button type="button" id="plier" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M3.4 4h.01M7 4h9M7 9h9M7 14h9M7 9h.01M7 14h.01"/></svg></button><button id="annuler" type="button" hidden>annuler</button></div>
+<form id="bulle" autocomplete="off">
+<div id="champ"><p id="gris" aria-hidden="true"><b></b><span></span></p><input id="mot" type="text" enterkeyhint="done" autocapitalize="none" placeholder="écris ou dicte" aria-label="une chose à faire"></div>
+<button id="ok" type="submit" aria-label="ajouter"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 18V4M5 10l6-6 6 6"/></svg></button>
+<button id="micro" type="button" aria-label="dicter"><svg viewBox="0 0 21 21" aria-hidden="true"><rect x="7.7" y="2.6" width="5.6" height="9.8" rx="2.8"/><path d="M4.6 9.8a5.9 5.9 0 0 0 11.8 0M10.5 15.8v2.8"/></svg></button>
+</form>
+<p id="lu" aria-live="polite"><b></b><span></span></p>
+<section id="mesure" hidden aria-label="paramètres">
+<button id="fermer" type="button" aria-label="fermer les paramètres"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M4.2 3.7l10.6 10.6M14.8 3.7L4.2 14.3"/></svg></button>
+<h2>paramètres</h2>
+<div class="choix"><button id="matin" type="button"><span>rappels du matin</span><em></em></button><button id="vibre" type="button"><span>petite vibration</span><em></em></button></div>
+<div id="faites"><h2>fait aujourd’hui</h2><div class="choix"></div><p>toucher une ligne la remet dans la liste</p></div>
+<h2>mes tâches</h2>
+<div class="choix"><button id="confier" type="button"><span>mettre les rappels au calendrier</span><em></em></button><button id="sauver" type="button"><span>sauvegarder</span><em></em></button><button id="reprendre" type="button"><span>reprendre une sauvegarde</span></button></div>
+<p>Le calendrier du téléphone sonne même quand l’appli est fermée. La sauvegarde est un fichier à garder où tu veux.</p>
+<input id="fichier" type="file" accept=".json,.txt,application/json,text/plain" hidden aria-label="fichier de sauvegarde">
+<div class="choix" style="margin-top:28px"><button id="vide" type="button"><span></span></button></div>
+<p id="ecran" hidden>Sur iPhone, ajoute l’appli à l’écran d’accueil (partager, puis « sur l’écran d’accueil ») : dans Safari, le téléphone peut effacer tes tâches après une semaine sans l’ouvrir.</p>
+</section>
+</main>
+<script src="quand.js"></script>
+<script src="couper.js"></script><script src="courses.js"></script><script src="dehors.js"></script>
+<script src="appli.js"></script>
+</body>
+</html>

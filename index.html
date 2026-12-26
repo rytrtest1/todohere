@@ -30,10 +30,19 @@
 <button id="micro" type="button" aria-label="dicter"><svg viewBox="0 0 21 21" aria-hidden="true"><rect x="7.7" y="2.6" width="5.6" height="9.8" rx="2.8"/><path d="M4.6 9.8a5.9 5.9 0 0 0 11.8 0M10.5 15.8v2.8"/></svg></button>
 </form>
 <p id="lu" aria-live="polite"><b></b><span></span></p>
+<section id="installer" hidden aria-label="mettre l’appli sur l’écran d’accueil">
+<h2>to do here</h2>
+<svg id="logo" viewBox="-205 -205 410 410" aria-hidden="true"><path d="M45 -184.6A190 190 0 0 1 182.3 53.6M136.4 132.2A190 190 0 0 1 -136.4 132.2M-182.3 53.6A190 190 0 0 1 -45 -184.6"/><circle r="45"/></svg>
+<h3>mets l’appli sur ton écran d’accueil</h3>
+<p class="doux">elle s’ouvre d’un toucher et te prévient à l’heure</p>
+<div id="comment"></div>
+<button id="ajouter" type="button" hidden>ajouter</button>
+<button id="ici" type="button">continuer ici</button>
+</section>
 <section id="mesure" hidden aria-label="paramètres">
 <button id="fermer" type="button" aria-label="fermer les paramètres"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M4.2 3.7l10.6 10.6M14.8 3.7L4.2 14.3"/></svg></button>
 <h2>paramètres</h2>
-<div class="choix"><button id="notifs" type="button"><span>notifications</span><em></em></button><button id="matin" type="button"><span>rappels du matin</span><em></em></button><button id="vibre" type="button"><span>petite vibration</span><em></em></button><button id="revoir" type="button"><span>revoir l’introduction</span></button></div>
+<div class="choix"><button id="notifs" type="button"><span>notifications</span><em></em></button><button id="matin" type="button"><span>rappels du matin</span><em></em></button><button id="vibre" type="button"><span>petite vibration</span><em></em></button><button id="poserici" type="button" hidden><span>mettre sur l’écran d’accueil</span></button><button id="revoir" type="button"><span>revoir l’introduction</span></button></div>
 <div id="faites"><h2>fait aujourd’hui</h2><div class="choix"></div><p>toucher une ligne la remet dans la liste</p></div>
 <p id="pourquoi"></p>
 <h2>mes tâches</h2>
@@ -41,11 +50,11 @@
 <p>La sauvegarde est un fichier à garder où tu veux.</p>
 <input id="fichier" type="file" accept=".json,.txt,application/json,text/plain" hidden aria-label="fichier de sauvegarde">
 <div class="choix" style="margin-top:28px"><button id="vide" type="button"><span></span></button></div>
-<p id="ecran" hidden>Sur iPhone, ajoute l’appli à l’écran d’accueil (partager, puis « sur l’écran d’accueil ») : dans Safari, le téléphone peut effacer tes tâches après une semaine sans l’ouvrir.</p>
+<p id="ecran" hidden>Ici, dans le navigateur, l’iPhone peut effacer tes tâches après une semaine sans l’ouvrir. Sur l’écran d’accueil, non.</p>
 </section>
 </main>
 <script src="quand.js"></script>
-<script src="couper.js"></script><script src="courses.js"></script><script src="dehors.js"></script><script src="reveil.js"></script>
+<script src="couper.js"></script><script src="courses.js"></script><script src="dehors.js"></script><script src="reveil.js"></script><script src="ecran.js"></script>
 <script src="appli.js"></script>
 </body>
 </html>

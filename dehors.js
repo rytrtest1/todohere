@@ -36,5 +36,5 @@ const Dehors = (() => {
     const s = dire(t, now), l = lien(t); if (seul && navigator.share) try { await navigator.share({ text: s + (l ? '\n\n' + l : '') }); return 'envoyé'; } catch (e) { if (e.name === 'AbortError') return ''; }
     return copier(s + (l ? '\n\n' + l : ''));
   }
-  return { sauver, relire, tache, dire, lien, recu, fichier, envoyer, seul };
+  return { copier, sauver, relire, tache, dire, lien, recu, fichier, envoyer, seul };
 })();

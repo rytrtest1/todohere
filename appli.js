@@ -378,6 +378,7 @@
   function taire() { if (!montre) return; montre = 0; guider(); $('bulle').classList.remove('montre'); $('dessus').classList.remove('montre-aussi'); $('gris').lastChild.textContent = ''; $('gris').scrollLeft = 0; $('gris').classList.remove('vu'); encours = null; moment(); dire('', ''); }
   async function arriver(guide) {
     if (lecon || montre || S.vus.arrivee || S.taches.length || mot.value || document.activeElement === mot) return;
+    if (!S.vus.installer && Ecran.propose()) return installer();
     if (!S.vus.lecon) return apprendre();
     const moi = montre = Date.now(), g = $('gris').lastChild, la = () => montre === moi && !document.hidden; await attendre(700); if (!la()) return montre === moi && taire();
     $('gris').firstChild.textContent = ''; $('bulle').classList.add('montre'); $('dessus').classList.add('montre-aussi');
@@ -392,6 +393,23 @@
     }
     taire();
   }
+  // ---------- sur l'écran d'accueil ----------
+  // Tout premier écran, sur un téléphone, tant que l'appli s'ouvre dans un navigateur. Sur iPhone l'icône a sa propre mémoire : mieux vaut commencer dedans.
+  const signe = d => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>', MENU = '<svg class="menu" viewBox="0 0 24 24" aria-label="à trois traits"><path d="M4 7h16M4 12h16M4 17h9"/></svg>', POINTS = '<svg class="menu" viewBox="0 0 24 24" aria-label="à trois points"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></svg>';
+  const S_PART = signe('<path d="M12 14.5V3.4M8.2 7L12 3.2 15.8 7M7.4 10.2H5.6v10.2h12.8V10.2h-1.8"/>'), S_PLUS = signe('<rect x="4" y="4" width="16" height="16" rx="4.4"/><path d="M12 8.4v7.2M8.4 12h7.2"/>'), S_OUI = signe('<path d="M5 12.6l4.6 4.6L19.2 7"/>'), S_MENU = signe('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01"/>');
+  function installer() {
+    taire(); fermer(); const a = $('installer'), gestes = (...l) => '<ol>' + l.map(([i, t, d]) => '<li>' + i + '<div><p>' + t + '</p><small>' + d + '</small></div></li>').join('') + '</ol>', c = Ecran.cas();
+    $('comment').innerHTML = c === 'ailleurs' ? gestes([S_PART, 'copier l’adresse', 'avec le bouton juste en dessous'], [S_PLUS, 'ouvre ' + (Ecran.iphone ? 'Safari' : 'Chrome'), 'colle l’adresse et suis les étapes'])
+      : c === 'fait' ? gestes([S_OUI, 'c’est ajouté', 'ouvre-la maintenant par son icône'])
+      : c === 'bouton' ? '' : c === 'menu' ? gestes([S_MENU, 'le menu du navigateur', 'les trois points ' + POINTS + ' en haut à droite'], [S_PLUS, 'ajouter à l’écran d’accueil', 'puis ouvre-la par son icône'])
+      : gestes([S_PART, 'partager', c === 'safari' ? 'en bas de l’écran, ou dans le menu ' + MENU + ' à gauche de l’adresse' : 'à côté de l’adresse'], [S_PLUS, 'sur l’écran d’accueil', 'un peu plus bas dans la liste'], [S_OUI, 'ajouter', 'puis ouvre-la par son icône']);
+    const g = $('ajouter'); g.hidden = c !== 'bouton' && c !== 'ailleurs'; g.textContent = c === 'ailleurs' ? 'copier l’adresse' : 'ajouter';
+    g.onclick = async () => { if (c === 'ailleurs') g.textContent = await Dehors.copier(location.origin + location.pathname) === 'copié' ? 'copiée' : location.host + location.pathname; else { await Ecran.ajouter(); installer(); } };
+    a.hidden = false;
+  }
+  Ecran.change = () => { if (!$('installer').hidden) installer(); };
+  $('ici').onclick = () => { $('installer').hidden = true; S.vus.installer = 1; garder(); arriver(); };
+
   // ---------- l'introduction ----------
   // On ne lit pas, on fait. Sept choses à faire, puis trois conditions, une à la fois : où on est, le temps qu'on a, l'énergie qui reste.
   // À chaque toucher la liste se resserre, jusqu'à la seule chose possible ici et maintenant. « passer », ou toucher la bulle, arrête tout.
@@ -540,12 +558,13 @@
   function mesurer() { fermer(); reglages(); $('ecran').hidden = !IPHONE; $('vide').firstChild.textContent = 'effacer toutes mes tâches'; sur = false; mot.blur(); $('mesure').hidden = false; $('mesure').scrollTop = 0; }
   let sur = false;
   $('notifs').onclick = async () => { if (!Reveil.possible) return; if (S.notifs && Reveil.permis()) { S.notifs = false; garder(); await Reveil.taire(); reglages(); } else await autoriser(true); };
+  $('poserici').onclick = () => { $('mesure').hidden = true; installer(); };
   $('revoir').onclick = () => { $('mesure').hidden = true; apprendre(); };
   $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver(S.taches), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
   $('reprendre').onclick = () => $('fichier').click();
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const l = Dehors.relire(await f.text()); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l) : annoncer('ce fichier ne vient pas de to do here'); };
   function reglages() {
-    $('matin').lastChild.textContent = S.matin + ' h'; $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'Pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'Ce navigateur ne permet pas d’être prévenu appli fermée.' : 'Pour te prévenir appli fermée, un serveur garde l’heure de tes rappels, jamais leur texte.'; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
+    $('matin').lastChild.textContent = S.matin + ' h'; $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('poserici').hidden = !Ecran.propose(); $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'Pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'Ce navigateur ne permet pas d’être prévenu appli fermée.' : 'Pour te prévenir appli fermée, un serveur garde l’heure de tes rappels, jamais leur texte.'; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
     const f = S.taches.filter(t => t.fait).sort((a, b) => b.fait - a.fait); $('faites').hidden = !f.length;
     $('faites').querySelector('.choix').replaceChildren(...f.map(t => { const b = document.createElement('button'), s = document.createElement('span'), m = document.createElement('em'), d = new Date(t.fait); b.type = 'button'; s.textContent = nommer(t); m.textContent = d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); b.append(s, m); b.onclick = () => { t.fait = null; garder(); reglages(); vue = ''; montrer(); }; return b; }));
   }

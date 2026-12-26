@@ -81,7 +81,7 @@
     date();
     const g = Quand.groupe(t, now);
     const voir = () => { li.className = (t.fait ? 'fait' : g === 1 ? 'proche' : g === 4 ? 'loin' : '') + (neuve ? ' neuve' : '') + (saut ? ' saut' : '') + (montrees(t) ? ' dep' : ''); b.setAttribute('aria-checked', !!t.fait); jour.disabled = !!t.fait; date(); };
-    li.insertAdjacentHTML('beforeend', VA + JETTE + '<b class="geste plus"></b>'); glisser(li, { libre: () => !ouverte && !tenue, faire: () => b.onclick(), jeter: () => supprimer(t), reporter: () => reporter(t), dit: () => apresQuoi(t).dit }); tenir(li, t); li.faire = () => b.onclick();
+    li.insertAdjacentHTML('beforeend', VA + JETTE); glisser(li, { libre: () => !ouverte && !tenue, faire: () => b.onclick(), jeter: () => supprimer(t) }); tenir(li, t); li.faire = () => b.onclick();
     b.onclick = () => {
       if (ouverte) fermer();
       if (t.fait) { t.fait = null; } else { t.fait = Date.now(); }
@@ -178,42 +178,29 @@
     voir(); return li;
   }
   // ---------- glisser ----------
-  // À droite : fait. À gauche : demain ; et plus loin : supprimé. Toujours avec quelques secondes pour revenir en arrière.
-  function glisser(li, { libre, faire, jeter, reporter, dit }) {
-    let x0, y0, dx = 0, etat = 0, t0, cran = 0; const [va, jette] = li.querySelectorAll(':scope > .geste'), plus = reporter && li.querySelector(':scope > .plus');
+  // À droite : fait. À gauche : supprimé. Toujours avec quelques secondes pour revenir en arrière.
+  function glisser(li, { libre, faire, jeter }) {
+    let x0, y0, dx = 0, etat = 0, t0, cran = 0; const [va, jette] = li.querySelectorAll(':scope > .geste');
     const poser = x => {
-      li.style.setProperty('--x', x + 'px'); va.style.opacity = Math.min(1, Math.max(0, x - 14) / 40); const g = Math.min(1, Math.max(0, -x - 14) / 40);
-      if (plus) { const loin = -x >= loinSeuil(); plus.style.opacity = loin ? 0 : g; jette.style.opacity = loin ? 1 : 0; } else jette.style.opacity = g;
+      li.style.setProperty('--x', x + 'px'); va.style.opacity = Math.min(1, Math.max(0, x - 14) / 40); jette.style.opacity = Math.min(1, Math.max(0, -x - 14) / 40);
     };
-    const seuil = () => Math.min(110, li.offsetWidth * .28), loinSeuil = () => Math.max(seuil() + 70, li.offsetWidth * .54);
-    li.addEventListener('pointerdown', e => { if (e.target.closest('.etape') && !li.classList.contains('etape')) return; if (!libre() || !e.isPrimary || e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; li.classList.remove('rend'); if (plus) plus.textContent = dit(); });
+    const seuil = () => Math.min(110, li.offsetWidth * .28);
+    li.addEventListener('pointerdown', e => { if (e.target.closest('.etape') && !li.classList.contains('etape')) return; if (!libre() || !e.isPrimary || e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; li.classList.remove('rend'); });
     li.addEventListener('pointermove', e => {
       if (!etat) return; if (!libre()) { etat = 0; return; } dx = e.clientX - x0;
       if (etat === 1) { if (Math.abs(e.clientY - y0) > 10) { etat = 0; return; } if (Math.abs(dx) < 10) return; etat = 2; x0 += dx > 0 ? 10 : -10; dx = e.clientX - x0; try { li.setPointerCapture(e.pointerId); } catch (_) {} }
-      const s = plus && dx < 0 ? loinSeuil() : seuil(), y = Math.abs(dx) > s ? Math.sign(dx) * (s + (Math.abs(dx) - s) * .45) : dx; poser(y); // passé le seuil, ça résiste un peu
-      const c = Math.abs(dx) < seuil() ? 0 : plus && -dx >= loinSeuil() ? 2 : 1; if (c > cran) frisson(); cran = c; li.classList.toggle('sur', !!c);
+      const s = seuil(), y = Math.abs(dx) > s ? Math.sign(dx) * (s + (Math.abs(dx) - s) * .45) : dx; poser(y); // passé le seuil, ça résiste un peu
+      const c = Math.abs(dx) < s ? 0 : 1; if (c > cran) frisson(); cran = c; li.classList.toggle('sur', !!c);
     });
     const lacher = e => {
       if (etat !== 2) { etat = 0; return; } etat = 0;
       const vite = Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - t0) > .5, oui = e.type === 'pointerup' && (Math.abs(dx) >= seuil() || vite);
       const taire = c => { c.stopPropagation(); c.preventDefault(); }; li.addEventListener('click', taire, true); setTimeout(() => li.removeEventListener('click', taire, true), 60); // le geste n'est pas un toucher
       li.classList.add('rend');
-      if (oui && dx < 0) {
-        const jeter_ = !plus || -dx >= loinSeuil(); if (jeter_) { poser(-li.offsetWidth); jette.style.opacity = 0; setTimeout(jeter, calme ? 0 : 230); return; }
-        poser(0); li.classList.remove('sur'); setTimeout(reporter, calme ? 0 : 180); return;
-      }
+      if (oui && dx < 0) { poser(-li.offsetWidth); jette.style.opacity = 0; setTimeout(jeter, calme ? 0 : 230); return; }
       poser(0); li.classList.remove('sur'); if (oui) { S.vus.gestes = 1; faire(); }
     };
     li.addEventListener('pointerup', lacher); li.addEventListener('pointercancel', lacher);
-  }
-  // Reporter : au lendemain. Une chose prévue plus tard glisse d'un jour ; pour une chose qui revient, cette fois-ci seulement ; l'heure dite reste.
-  function apresQuoi(t) {
-    const n = new Date(), auj = Quand.iso(Quand.auj(n)), un = j => Quand.iso(new Date(+new Date(j + 'T12:00') + JOUR)), q = Quand.auJour(un(t.q && t.q.j > auj ? t.q.j : auj), t.q);
-    return { q, dit: Quand.direJour({ q: { j: q.j } }, n) };
-  }
-  function reporter(t) {
-    const avant = { q: t.q, sans: t.sans, depuis: t.depuis, fixe: t.fixe, rang: t.rang }, { q, dit } = apresQuoi(t);
-    t.q = q; t.depuis = Date.now(); delete t.fixe; delete t.rang; garder(); vue = ''; montrer(); revenirSur(dit, t, () => { Object.assign(t, avant); for (const k in avant) if (avant[k] === undefined) delete t[k]; });
   }
 
   // ---------- déplacer ----------
@@ -492,15 +479,15 @@
     clearTimeout(geste); if (S.vus.gestes || !S.taches.length) return;
     geste = setTimeout(async () => {
       const li = $('liste').querySelector('li:not(.fait)'); if (!li || ouverte || mot.value.trim() || pose || document.hidden || !$('mesure').hidden) return montrerGestes();
-      const signe = [...li.querySelectorAll(':scope > .geste')]; signe[2].textContent = apresQuoi(S.taches.find(x => x.le == li.dataset.le)).dit; const va = async (x, k, dit) => { li.classList.add('rend'); li.style.setProperty('--x', x + 'px'); signe[k].style.transition = 'opacity .3s'; signe[k].style.opacity = 1; $('lu').classList.add('souffle'); dire('', dit); await attendre(1500); if (pose) return; li.style.setProperty('--x', '0px'); signe[k].style.opacity = 0; await attendre(520); };
+      const signe = [...li.querySelectorAll(':scope > .geste')]; const va = async (x, k, dit) => { li.classList.add('rend'); li.style.setProperty('--x', x + 'px'); signe[k].style.transition = 'opacity .3s'; signe[k].style.opacity = 1; $('lu').classList.add('souffle'); dire('', dit); await attendre(1500); if (pose) return; li.style.setProperty('--x', '0px'); signe[k].style.opacity = 0; await attendre(520); };
       S.vus.gestes = 1; garder(); clearTimeout(souffle);
-      await va(58, 0, 'glisser à droite : fait'); if (li.isConnected && !ouverte && !mot.value.trim()) await va(-104, 2, 'glisser à gauche : demain, plus loin : supprimer');
+      await va(58, 0, 'glisser à droite : fait'); if (li.isConnected && !ouverte && !mot.value.trim()) await va(-58, 1, 'glisser à gauche : supprimer');
       signe.forEach(s => { s.style.transition = ''; }); if (!mot.value.trim()) dire('', ''); $('lu').classList.remove('souffle');
     }, 5200);
   }
 
   mot.value = S.brouillon || ''; pret();
-  mot.addEventListener('paste', e => { const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do here"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean), tete = l.length > 1 && /:$/.test(l[0]), nues = tete ? l.slice(1) : l;
+  mot.addEventListener('paste', e => { if (cherche) return; const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do here"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean), tete = l.length > 1 && /:$/.test(l[0]), nues = tete ? l.slice(1) : l;
     if (!nues.every(y => { const c = Quand.courses(y, new Date()); return c && c.items.length === 1 && !c.titre; }) && !(tete && !/\n\s*\n/.test(x.trim()) && !Quand.verbe(nues[0]))) { mot.value = S.brouillon = ''; pret(); return apporter(x); }
     document.execCommand('insertText', false, tete ? l[0] + ' ' + nues.join(', ') : l.join(', ')); });
   mot.onfocus = () => { finirLecon(); guider(); taire(); S.vus.arrivee = 1; fermer(); };
@@ -619,7 +606,7 @@
   $('fermer').onclick = () => { $('mesure').hidden = true; };
   $('vide').onclick = () => {
     if (!sur) { sur = true; $('vide').firstChild.textContent = 'toucher encore pour tout effacer'; return; }
-    const { vus, matin, vibre } = S; S = { ...neuf(), vus, matin, vibre }; oublier(); mot.value = ''; derniere = null; pret(); montrer(); $('mesure').hidden = true;
+    const { vus, matin, vibre, notifs } = S; S = { ...neuf(), vus, matin, vibre, notifs }; garder(); oublier(); mot.value = ''; derniere = null; pret(); montrer(); $('mesure').hidden = true;
   };
 
   const vv = window.visualViewport;

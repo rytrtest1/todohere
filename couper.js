@@ -89,9 +89,9 @@
   /** « ajoute du lait aux courses » : { quoi: ['du lait'], a: 'courses' }, ou « et du beurre » : { quoi, a: '' } */
   function ajout(phrase) {
     const s = net(phrase.normalize('NFC').replace(/[’`´]/g, "'")); let m;
-    const l = x => etDernier(decoupe(x));
-    if ((m = /^(?:r?ajoute[rz]?|mets|mettre|met)\s+(.+)\s+(?:à la liste (?:de |des |du |d')?|dans la liste (?:de |des |du |d')?|aux |au |à la |à l'|dans (?:la |le |les |l')?|sur (?:la |le |les )?)(.+)$/i.exec(s))) return { quoi: l(m[1]), a: net(m[2]) };
-    if ((m = /^(?:et|et aussi|aussi|r?ajoute[rz]?)\s+(.+)$/i.exec(s)) && !verbe(m[1]) && l(m[1]).every(item)) return { quoi: l(m[1]), a: '' };
+    const l = x => etDernier(decoupe(x)), nus = x => l(x).map(y => y.replace(/^(?:du |de la |des |de l')(?=\S)/i, '')); // « ajoute du sel » : « sel », comme les autres
+    if ((m = /^(?:r?ajoute[rz]?|mets|mettre|met)\s+(.+)\s+(?:à la liste (?:de |des |du |d')?|dans la liste (?:de |des |du |d')?|aux |au |à la |à l'|dans (?:la |le |les |l')?|sur (?:la |le |les )?)(.+)$/i.exec(s))) return { quoi: nus(m[1]), a: net(m[2]) };
+    if ((m = /^(?:et|et aussi|aussi|r?ajoute[rz]?)\s+(.+)$/i.exec(s)) && !verbe(m[1]) && l(m[1]).every(item)) return { quoi: nus(m[1]), a: '' };
     return null;
   }
   /** la tâche que désigne ce mot, parmi celles qui restent */

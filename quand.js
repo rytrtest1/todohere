@@ -31,6 +31,8 @@ const Quand = (() => {
       || essai(av + "(?:aujourd'hui|dans la journee)", x => ok(a, x[1]))
       || essai(av + "(?:le\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?", x => +x[3] <= 12 && +x[3] ? ok(futur(x[3] - 1, +x[2], x[4] ? +x[4] % 2000 + 2000 : 0), x[1]) : null)
       || essai(av + '(?:(?:le|au)\\s+)?(?:(?:' + nj + ')\\s+)?(\\d{1,2})(?:er)?\\s+(' + nm + ')\\.?(?:\\s+(20\\d\\d))?' + pa, x => ok(futur(DEBUTS.findIndex(p => x[3].startsWith(p)), +x[2], +x[4] || 0), x[1], partie(x[5])))
+      // un mois sans jour, seulement comme limite : « avant mars », « d'ici fin janvier ». « En mars » fait souvent partie de la chose (« poser ma semaine en mars »)
+      || essai("(avant|avt|d'ici)\\s+(?:(?:la |le )?(debut|mi|fin)[ -](?:de )?)?(" + nm + ")(?:\\s+(20\\d\\d))?", x => { const mo = DEBUTS.findIndex(p => x[3].startsWith(p)), t = x[1][0] === 'a' ? 'avant' : "d'ici", an = +x[4] || 0; if (x[2] !== 'fin') return ok(futur(mo, x[2] === 'mi' ? 15 : 1, an), t); const y = an || a.getFullYear() + (new Date(a.getFullYear(), mo + 1, 0) < a ? 1 : 0); return ok(new Date(y, mo + 1, 0), t); })
       || essai(av + '(?:le\\s+)?(?:' + nj + ')\\s+(\\d{1,2})(?!\\s*(?:h|:|min|euro|€))', x => ok(moisOu(a, +x[2]), x[1]))
       || essai(av + "(?:a\\s+|le\\s+|la\\s+)?(noel|reveillon|nouvel an|jour de l'an|saint[- ]valentin|halloween|toussaint)", x => x[1] || /^(a|le|la) /.test(x[0]) ? ok(futur(...{ n: [11, 25], r: [11, 24], u: [11, 31], j: [0, 1], s: [1, 14], h: [9, 31], t: [10, 1] }[x[2] === 'nouvel an' ? 'u' : x[2][0]]), x[1]) : null)
       || essai(av + 'apres[- ]demain' + pa, x => ok(plus(a, 2), x[1], partie(x[2])))
@@ -249,6 +251,7 @@ const Quand = (() => {
     return { s, la: { ...(t ? { tps: t } : {}), ...(e ? { nrj: e } : {}) } };
   }
   function lire(phrase, now) {
+    phrase = phrase.replace(/(^|\s)(dehors|à la maison|chez moi|au travail|au bureau|au boulot)\s+(?=(?:court|moyen|long|rapide|vite fait|facile|fatigant|difficile)\s*$)/i, '$1$2, ');
     const a = crans(phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[\s\u00a0\u202f]+/g, ' ').trim()), tout = phrase.trim().replace(/'/g, '’');
     if (!a.s) return { mot: tout, q: null, ...a.la, seulCran: true };
     // puis une seconde fois : « …, court, demain » laisse « court » à la fin quand le jour est parti

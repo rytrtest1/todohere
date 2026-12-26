@@ -186,10 +186,10 @@ const Quand = (() => {
     const rien = { mot: s.replace(/'/g, '’'), q: null };
     if (REVIENT.test(n)) return { ...rien, revient: 1 };
     const non = SANS.exec(n); if (non && non.index) return { mot: propre(s.slice(0, non.index)).replace(/'/g, '’'), q: null, sans: 1 };
-    let m = new RegExp('(?<![\\w-])dans (?:environ )?(?:(' + nn + ") ?(minutes?|min|mn|h|heures?)(?: ?(\\d\\d))?|(une demi[- ]heure|(?:un )?quart d'heure))(?![\\w-])").exec(n);
+    let m = new RegExp('(?<![\\w-])dans (?:environ )?(?:(' + nn + ") ?(minutes?|min|mn|h|heures?)(?: ?(\\d\\d))?(?: ?(et demie?|et (?:un )?quart))?|(une demi[- ]heure|trois quarts d'heure|(?:un )?quart d'heure))(?![\\w-])").exec(n);
     let j, h, garde = false; const coupes = [];
     if (m) {
-      const k = m[4] ? (/demi/.test(m[4]) ? 30 : 15) : /^m/.test(m[2]) ? nb(m[1]) : nb(m[1]) * 60 + +(m[3] || 0), d = new Date(+now + k * 6e4);
+      const part = x => /demi/.test(x) ? 30 : /trois/.test(x) ? 45 : 15, k = m[5] ? part(m[5]) : /^m/.test(m[2]) ? nb(m[1]) : nb(m[1]) * 60 + (m[4] ? part(m[4]) : +(m[3] || 0)), d = new Date(+now + k * 6e4);
       return { mot: (propre(s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)) || s).replace(/'/g, '’'), q: { j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()), minute: 1 } };
     }
     // « le repas de dimanche », « lui dire que ça ferme à 18 h » : ces mots appartiennent à la chose, on les laisse

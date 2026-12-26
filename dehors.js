@@ -25,7 +25,7 @@ const Dehors = (() => {
         let d; if (f) { d = new Date(t.q.j + 'T' + (f.h || '09:00')); while (d.getDay() !== f.j) d.setDate(d.getDate() + 1); } else d = h ? new Date(t.q.j + 'T' + h) : r || new Date(t.q.j + 'T09:00');
         const avance = !r ? null : f ? (f.h ? 60 : 0) : Math.max(0, Math.round((d - r) / 6e4)), rr = t.r ? regle(f ? { ...t.r, sem: [f.j], fois: t.r.fois ? 1 : 0 } : t.r) : '', sous = (t.sous || []).filter(x => !x.f).map(x => '- ' + x.m).join('\n');
         L.push('BEGIN:VEVENT', 'UID:' + t.le + (k ? '-' + k : '') + '@todohere', 'DTSTAMP:' + new Date(now).toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART:' + brut(d), 'DURATION:PT15M', 'SUMMARY:' + texte(t.mot), ...(sous ? ['DESCRIPTION:' + texte(sous)] : []), ...(rr ? ['RRULE:' + rr] : []), 'TRANSP:TRANSPARENT',
-          ...(avance == null ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + texte(t.mot), 'TRIGGER:' + (avance ? '-PT' + avance + 'M' : 'PT0M'), 'END:VALARM']), 'END:VEVENT');
+          ...(avance == null ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + texte(t.mot), 'TRIGGER:' + (avance ? '-PT' + avance + 'M' : 'PT0S'), 'END:VALARM']), 'END:VEVENT');
       });
     }
     return [...L, 'END:VCALENDAR'].map(plier).join('\r\n') + '\r\n';

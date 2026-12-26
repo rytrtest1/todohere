@@ -12,7 +12,7 @@ button{cursor:pointer;touch-action:manipulation}
 #bord{position:fixed;top:0;left:0;right:0;height:calc(12px + var(--haut));background:#000;z-index:9;pointer-events:none}body:has(#alerte:not([hidden])) #bord{display:none}
 #appli{background:#000;position:fixed;inset:0;max-width:460px;margin:0 auto;display:flex;flex-direction:column;padding-top:calc(var(--haut) + 6px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-h1{flex:none;margin:0;display:flex;justify-content:center;line-height:0}
+#tete{flex:none;position:relative}h1{flex:none;margin:0;display:flex;justify-content:center;line-height:0}
 #nom{display:flex;align-items:center;min-height:44px;padding:0 30px;font-size:12px;line-height:1;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--doux);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* trois cases fixes : un mot qui apparaît ne déplace pas les autres */
 #moment{flex:none;align-self:center;display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:330px;margin-bottom:4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -85,7 +85,7 @@ h1{flex:none;margin:0;display:flex;justify-content:center;line-height:0}
 .fait span{color:var(--sombre);text-decoration-color:var(--sombre)!important}
 #liste .saut{margin-top:22px}
 /* ouverte : le texte se corrige, la date ouvre le calendrier */
-#liste .ouverte{background:var(--fond)}
+#liste .ouverte{background:var(--fond);overflow:clip}
 #liste .ouverte span,#liste .ouverte i{color:var(--encre)!important}
 .ouverte svg{stroke:var(--doux)!important}
 .ouverte .quand{margin-top:3px}
@@ -127,13 +127,13 @@ h1{flex:none;margin:0;display:flex;justify-content:center;line-height:0}
    Trois tailles : 19 ce qu'on a à faire, 15 ce qui le précise, 12 en capitales les noms.
    Trois gris : clair ce qu'on lit, moyen ce qui précise, sombre ce qui attend. */
 body{font-size:19px;line-height:24px;letter-spacing:-.011em}
-#nom{padding:0 30px 0 calc(30px + .17em);min-height:44px;font-size:12px;font-weight:600;letter-spacing:.17em;color:var(--encre)}
+#nom{padding:0 12px 0 calc(12px + .15em);min-height:48px;font-size:15px;font-weight:600;letter-spacing:.15em;color:var(--encre)}
 /* au-dessus de la bulle : les signes. Bulle vide, ils trient la liste ; dès qu'on écrit, ils disent où, combien de temps et quelle énergie pour cette tâche-là. Dessous : ce que l'appli a compris du reste. */
 #dessus{flex:none;position:relative;height:48px}
 #moment{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,100px);justify-content:center;width:auto;max-width:none;margin:0;transition:opacity .2s}
 #moment button{min-height:48px;padding:0;font-size:15px;color:var(--sombre)}
 .ecrit #moment button:not(.choisi){color:var(--doux)}
-#liste.eteint~#dessus #moment{opacity:.45}
+#liste.eteint~#dessus:not(.ecrit) #moment{opacity:.45}
 #liste{padding:18px 12px 28px}
 #liste li{border-radius:20px}
 #liste .rond{width:38px;min-height:48px;padding:0 0 0 12px}
@@ -149,6 +149,8 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 .reglages{margin:8px 0 -8px;grid-template-columns:112px 96px auto}
 #liste .cloche{min-height:40px;padding:0;font-size:15px;color:var(--sombre)}
 #liste .cloche svg{width:18px;height:18px;margin-right:8px}
+#liste .rap{position:relative;width:fit-content;display:none}#liste .ouverte .rap{display:flex}#liste .rap button{display:flex;align-items:center;min-height:40px;margin:0 -8px 0 -10px;padding:0 8px 0 10px;color:inherit}#liste .ouverte .rap span{color:inherit!important;min-height:40px;display:flex;align-items:center}#liste .rap.oui{color:var(--encre)}
+.rap input{position:absolute;inset:0 -14px 0 27px;width:calc(100% - 13px);height:100%;opacity:0;font-size:16px;cursor:pointer}.rap input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.rap:has(input:focus-visible) span{outline:1.5px solid var(--sombre);outline-offset:3px;border-radius:4px}
 #rien{padding:24px 24px 0 50px;font-size:19px;line-height:24px}
 #bulle{margin:0 12px;min-height:54px;border-radius:27px;padding:0 0 0 37px;border-color:var(--trait)}
 #mot{height:52px}#ok{width:40px;margin-right:5px}
@@ -200,17 +202,16 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 /* les listes dépliées : les mêmes ronds, un cran plus loin que ceux des tâches */
 li.dep:not(.fait) .sous:not(:empty){display:block;margin:2px 0 4px}
 li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
-#plier{position:absolute;right:12px;top:0;width:40px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
+#plier{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
 #plier svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#plier path{stroke-width:inherit}
-#plier.choisi{color:var(--encre)}.ecrit #plier,#liste.eteint~#dessus #plier{opacity:0;pointer-events:none}
-#loupe{position:absolute;left:14px;top:0;width:40px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
+#plier.choisi{color:var(--encre)}#tete:has(~#liste.eteint) :is(#plier,#loupe){opacity:.45}.lecon :is(#plier,#loupe){visibility:hidden}#appli:not(.cherche):has(.ecrit) #loupe{opacity:.45}
+#loupe{position:absolute;right:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
 #loupe svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#loupe .croix,#loupe.choisi svg{display:none}#loupe.choisi .croix{display:block}#loupe.choisi{color:var(--encre)}
-.ecrit #loupe,#liste.eteint~#dessus #loupe{opacity:0;pointer-events:none}
 .cherche #moment,.cherche #plier{opacity:0;pointer-events:none}
 /* soulevée : elle suit le doigt, les autres lui font place */
 #liste .tenue{z-index:2;background:var(--fond)}#liste.bouge li:not(.tenue){transition:transform .22s cubic-bezier(.32,.72,.2,1)}
 #moment{grid-template-columns:repeat(3,94px)}
-@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}#plier{right:4px;width:36px}#loupe{left:4px;width:36px}}
+@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
 /* l'introduction : la phrase juste au-dessus des signes, là où est le doigt ; le signe attendu respire */
 #guide{position:absolute;left:0;right:0;bottom:100%;margin:0;padding:40px 24px 14px;text-align:center;font-size:19px;line-height:25px;color:var(--encre);background:linear-gradient(transparent,#000 34px);opacity:0;transition:opacity .3s;pointer-events:none;text-wrap:balance;white-space:pre-line}
 #guide.vu{opacity:1}#guide span{display:block}#guide span+span{font-size:15px;line-height:22px;margin-top:2px;color:var(--doux)}

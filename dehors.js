@@ -8,7 +8,7 @@ const Dehors = (() => {
     if (x.q && jour.test(x.q.j)) { t.q = { ...x.q }; if (t.q.h && !heure.test(t.q.h)) delete t.q.h; } if (t.q && x.r && typeof x.r === 'object') t.r = x.r;
     const s = Array.isArray(x.sous) ? x.sous.slice(0, 500).map(y => ({ m: mot(y && y.m, 200), f: y && Number.isFinite(y.f) ? y.f : 0 })).filter(y => y.m) : []; if (s.length) t.sous = s;
     if (['travail', 'dehors', 'maison'].includes(x.ou)) t.ou = x.ou; for (const k of ['tps', 'nrj']) if ([1, 2, 3].includes(x[k])) t[k] = x[k]; for (const k of ['depuis', 'rang', 'fixe', 'sonne']) if (Number.isFinite(x[k])) t[k] = x[k];
-    if (x.imp) t.imp = true; if (x.sans) t.sans = 1; if (typeof x.rappel === 'boolean') t.rappel = x.rappel;
+    if (x.imp) t.imp = true; if (x.sans) t.sans = 1; if (typeof x.rappel === 'boolean') t.rappel = x.rappel; if (x.al && jour.test(x.al.j) && heure.test(x.al.h)) t.al = { j: x.al.j, h: x.al.h };
     try { const n = new Date(); Quand.direTout(t, n); Quand.rappel({ ...t }, n); if (t.r) { Quand.renouveler(JSON.parse(JSON.stringify(t)), n); Quand.direRegle(t.r); } } catch (e) { t.r = null; try { Quand.direTout(t, new Date()); } catch (_) { t.q = null; } }
     return t;
   }

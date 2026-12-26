@@ -18,15 +18,28 @@
   function lireListe(texte, now, deja = []) {
     const brutes = texte.normalize('NFC').replace(/\r/g, '').split('\n'), L = [];
     for (const b of brutes) {
+      const cran = /^[\t\u00a0 ]*/.exec(b)[0].replace(/\t/g, '    ').length;
       const x = b.replace(/[\t\u00a0\u202f ]+/g, ' ').trim(); if (!x) { if (L.length && !L[L.length - 1].vide) L.push({ vide: true }); continue; }
       let s = x.replace(/^\|\s*/, ''), fait = false, marque = false, m; if (BRUIT.test(sans(s)) && !LIEUX.some(l => l[0].test(sans(nu(s)))) && !(/^[‹<«]/.test(s) && Q.verbe(s.replace(/^[‹<«]\s?/, '')))) continue;
       for (let k = 0; k < 2; k++) if ((m = FAIT.exec(s))) { fait = marque = true; s = s.slice(m[0].length); } else if ((m = LIBRE.exec(s))) { marque = true; s = s.slice(m[0].length); }
-      if (APRES.test(s)) { fait = true; s = s.replace(APRES, ''); } s = s.trim(); if (!/[a-zà-ÿ0-9]/i.test(s) || BRUIT.test(sans(s))) continue; L.push({ s, fait, marque });
+      if (APRES.test(s)) { fait = true; s = s.replace(APRES, ''); } s = s.trim(); if (!/[a-zà-ÿ0-9]/i.test(s) || BRUIT.test(sans(s))) continue; L.push({ s, fait, marque, cran });
     }
+    // une ligne à puce décalée appartient à celle du dessus qui l'est moins
+    let tete = null; for (const x of L) if (x.marque) { if (tete && x.cran >= tete.cran + 2) { x.dans = tete; (tete.sous ||= []).push(x); } else tete = x; }
     const pleines = L.filter(x => !x.vide), marquees = pleines.filter(x => x.marque).length, puces = marquees >= 2 && marquees * 3 >= pleines.length, R = []; let titre = null;
     const suivante = k => { for (let i = k + 1; i < L.length; i++) if (!L[i].vide) return L[i]; return null; };
+    const heure = s => s.replace(/(\d{1,2}):(\d\d)(?!\d)/g, '$1h$2'), une = s => { const lu = Q.lire(heure(s), now); return { ...lu, mot: petit(lu.mot) }; };
+    // « courses » et ce qui est décalé dessous : une tâche et sa liste. Ce qui a son propre jour (« rdv » : « dentiste, 12/03 9h ») devient une tâche à part, qui garde le nom du dessus
+    const bas = s => s.replace(/^[A-ZÀ-Þ](?=[a-zà-ÿ])/, c => c.toLowerCase());
+    function famille(x) {
+      const n = sans(nu(x.s)), lieu = (LIEUX.find(l => l[0].test(n)) || [])[1], fort = FORT.test(n), range = lieu || fort || VAGUE.test(n), l = x.sous.map(y => ({ y, lu: une(y.s), fait: x.fait || y.fait })).filter(y => y.lu.mot);
+      const seules = l.filter(y => range || y.lu.q || y.lu.r), reste = l.filter(y => !seules.includes(y)), a = une(nu(x.s));
+      for (const { y, lu, fait } of seules) { if (lieu && !lu.ou) lu.ou = lieu; if (fort) lu.imp = true; if (!range && !Q.verbe(lu.mot)) lu.mot = /^(?:rdv|rendez-?vous)$/.test(n) ? nu(x.s) + ' ' + lu.mot : lu.mot + ' (' + bas(a.mot) + ')'; R.push({ lu, dit: y.s, fait }); }
+      if (!range && (reste.length || Q.verbe(a.mot) || a.q)) { const afaire = reste.filter(y => !y.fait), s = (x.fait ? reste : afaire).map(y => y.lu.mot); R.push({ lu: s.length ? { ...a, mot: bas(a.mot), sous: s } : a, dit: x.s, fait: x.fait }); }
+    }
     L.forEach((x, k) => {
       if (x.vide) { const n = suivante(k); if (titre && titre.n && !(n && n.marque)) titre = null; return; }
+      if (x.dans) return; if (x.sous) { titre = null; return famille(x); }
       const n = sans(nu(x.s)), avant = R[R.length - 1], apres = suivante(k);
       // la suite d'une ligne trop longue
       if (puces && !x.marque && avant && avant.lu && (L[k - 1] || {}).s && L[k - 1].s.length > 27 && /^[a-zà-ÿ(]/.test(x.s) && !/:/.test(x.s) && !Q.verbe(x.s)) { avant.dit += ' ' + x.s; const lu = Q.couper(avant.dit, now)[0]; avant.lu = { ...avant.lu, ...lu, mot: petit(lu.mot) }; return; }
@@ -38,6 +51,7 @@
       }
       // « demain, 10:00 » tout seul sous une tâche : c'est son moment
       const seul = !x.marque && avant && !avant.titre && Q.lire(x.s.replace(/(\d{1,2}):(\d\d)/, '$1h$2'), now);
+      if (!avant && !x.marque && apres && apres.marque && Q.lire(x.s, now).seul) return; // « week-end », en tête : le nom de la page
       if (seul && seul.q && seul.seul) { if (!avant.lu.q) { avant.lu.q = seul.q; if (seul.r) avant.lu.r = seul.r; } return; }
       let dit = x.s.replace(/(\d{1,2}):(\d\d)(?!\d)/g, '$1h$2'); if (titre && puces && !x.marque && /:/.test(dit)) titre = null; const t = titre, d = DEMANDE.exec(sans(dit)); if (d && dit.length > d[0].length + 3) dit = dit.slice(d[0].length).replace(/\s*\?+\s*$/, '');
       for (const lu of Q.couper(dit, now)) { if (!lu.mot) continue; const o = { ...lu, mot: petit(lu.mot) }; if (t && t.lieu && !o.ou) o.ou = t.lieu; if (t && t.imp) o.imp = true; if (t) t.n = 1; const r = { lu: o, dit, fait: x.fait, dans: t && t.l ? t : null }; if (r.dans) t.l.push(r); R.push(r); }
@@ -61,10 +75,46 @@
   }
   // la liste est importée : le lecteur rend sa mémoire au téléphone
   function ranger() { const o = ouvrier; ouvrier = null; if (o) o.then(w => w.terminate()).catch(() => {}); }
-  async function image(fichier) { // ni trop grande, ni trop petite, et en gris
+  async function image(fichier) { // ni trop grande, ni trop petite
     const b = await createImageBitmap(fichier), k = Math.min(2, 1500 / b.width, 9000 / b.height), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
-    const x = c.getContext('2d'); x.filter = 'grayscale(1)'; x.drawImage(b, 0, 0, c.width, c.height); return c;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0, c.width, c.height); return { c, x, cases: effacerCases(c, x) };
   }
-  async function lireImages(fichiers, avance) { const w = await preparer(); let t = ''; for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); t += (await w.recognize(await image(fichiers[i]))).data.text + '\n'; } suivre = null; return t; }
+  /* Les cases à cocher se lisent comme des lettres. On les repère avant : des carrés ou des ronds de même taille, alignés, avec du vide à droite.
+     On les efface de l'image, avec ce qui est à leur gauche, et on garde leur place (le décalage fait la sous-tâche) et leur état. */
+  function effacerCases(c, x) {
+    const W = c.width, H = c.height, d = x.getImageData(0, 0, W, H).data, f = new Uint8Array(W * H), g = new Uint8Array(W * H);
+    for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+    // le fond, carreau par carreau : la teinte la plus fréquente alentour. Puis ce qui en tranche
+    const T = Math.round(W / 31), nx = Math.ceil(W / T), ny = Math.ceil(H / T), h = new Uint32Array(nx * ny * 64);
+    for (let y = 0; y < H; y++) for (let u = 0, l = (y / T | 0) * nx; u < W; u++) h[(l + (u / T | 0)) * 64 + (g[y * W + u] >> 2)]++;
+    for (let ty = 0; ty < ny; ty++) for (let tx = 0; tx < nx; tx++) {
+      let m = 0, k = 0; for (let v = 0; v < 64; v++) { let n = 0; for (let j = Math.max(0, ty - 1); j <= Math.min(ny - 1, ty + 1); j++) for (let i = Math.max(0, tx - 1); i <= Math.min(nx - 1, tx + 1); i++) n += h[(j * nx + i) * 64 + v]; if (n > m) { m = n; k = v; } }
+      for (let y = ty * T; y < Math.min(H, (ty + 1) * T); y++) for (let u = tx * T; u < Math.min(W, (tx + 1) * T); u++) if (Math.abs(g[y * W + u] - k * 4 - 2) > 24) f[y * W + u] = 1;
+    }
+    // les morceaux d'un seul tenant
+    const P = [], B = [], tete = i => { while (P[i] !== i) i = P[i] = P[P[i]]; return i; }; let avant = [];
+    for (let y = 0; y < H; y++) { const ici = []; let j = 0; for (let u = 0; u < W; u++) if (f[y * W + u]) { const u0 = u; while (u < W && f[y * W + u]) u++; let n = -1; while (j < avant.length && avant[j][1] < u0) j++; for (let q = j; q < avant.length && avant[q][0] <= u; q++) { const t = tete(avant[q][2]); if (n < 0) n = t; else if (t !== n) { const a = B[n], b = B[t]; P[t] = n; a[0] = Math.min(a[0], b[0]); a[1] = Math.min(a[1], b[1]); a[2] = Math.max(a[2], b[2]); a[3] = Math.max(a[3], b[3]); } } if (n < 0) { n = P.length; P.push(n); B.push([u0, y, u, y + 1]); } else { const a = B[n]; a[0] = Math.min(a[0], u0); a[2] = Math.max(a[2], u); a[3] = y + 1; } ici.push([u0, u, n]); } avant = ici; }
+    const pt = W / 390, plein = (u0, y0, u1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let u = u0; u < u1; u++) n += f[y * W + u]; return n / Math.max(1, (u1 - u0) * (y1 - y0)); };
+    let C = B.filter((b, i) => P[i] === i).map(([u0, y0, u1, y1]) => ({ u0, y0, u1, y1, w: u1 - u0, h: y1 - y0 })).filter(b => b.w > 11 * pt && b.w < 34 * pt && b.h > b.w * .8 && b.h < b.w * 1.25 && b.u0 < W * .4);
+    C = C.filter(b => plein(b.u1 + 2, b.y0, Math.min(W, Math.round(b.u1 + 5 * pt)), b.y1) < .02 && plein(Math.max(0, Math.round(b.u0 - 4 * pt)), b.y0, b.u0 - 1, b.y1) < .02); // rien de collé : ce n'est pas une lettre dans un mot
+    const pareil = (a, b) => Math.abs(a.w - b.w) < 1.8 * pt, aligne = (a, b) => Math.abs(a.u0 - b.u0) < 2 * pt; // la plus grande famille, même taille
+    let F = []; for (const a of C) { const l = C.filter(b => pareil(a, b)); if (l.length > F.length) F = l; } const col = F.filter(a => F.filter(b => aligne(a, b)).length > 1), bord = Math.min(...col.map(a => a.u0)); F = F.filter(a => col.includes(a) || a.u0 > bord).sort((a, b) => a.y0 - b.y0).filter((a, i, l) => !i || a.y0 >= l[i - 1].y1 - 2);
+    if (F.length < 2) return [];
+    for (const b of F) { const m = Math.round(b.w * .27); b.fait = plein(b.u0 + m, b.y0 + m, b.u1 - m, b.y1 - m) > .1; const v = Math.round(1.5 * pt), o = (Math.max(0, b.y0 - v - 1) * W + Math.min(W - 1, b.u1 + v)) * 4; x.fillStyle = `rgb(${d[o]},${d[o + 1]},${d[o + 2]})`; x.fillRect(0, b.y0 - v, b.u1 + v, b.h + 2 * v); }
+    return F;
+  }
+  // les lignes lues, remises à côté de leur case ; une case sans rien est un blanc
+  function remettre(blocs, cases, H) {
+    const L = []; for (const b of blocs || []) for (const p of b.paragraphs) for (const l of p.lines) { const m = l.words.filter(w => w.text.trim()), rien = w => !/[a-zà-ÿ0-9]/i.test(w.text); while (m.length && rien(m[0])) m.shift(); while (m.length && rien(m[m.length - 1]) && !/[?!)]/.test(m[m.length - 1].text)) m.pop(); if (m.length) L.push({ m, y0: Math.min(...m.map(w => w.bbox.y0)), y1: Math.max(...m.map(w => w.bbox.y1)) }); }
+    const cols = []; for (const c of cases.slice().sort((a, b) => a.u0 - b.u0)) if (!cols.length || c.u0 - cols[cols.length - 1] > c.w * .4) cols.push(c.u0); const cran = c => cols.filter(u => u <= c.u0 + c.w * .4).length - 1, S = cases.map(c => ({ y: (c.y0 + c.y1) / 2, c, m: [] }));
+    for (const l of L) { const y = (l.y0 + l.y1) / 2, s = S.find(s => s.c && y > s.c.y0 && y < s.c.y1); if (s) { s.m.push(...l.m); continue; }
+      const mots = l.m.filter(w => w.confidence > 45 && /[a-zà-ÿ0-9]{3}/i.test(w.text)); if (!mots.length || y < H * .05 && /^\d{1,2}[:.h]\d\d/.test(l.m[0].text)) continue; S.push({ y, m: l.m }); }
+    return S.sort((a, b) => a.y - b.y).map(({ c, m }) => { const t = m.sort((a, b) => a.bbox.x0 - b.bbox.x0).map(w => w.text).join(' ').replace(/^[|_—–\-.,;:'’"“”()[\]{}\s]+(?=[\wà-ÿ])/i, '').trim(), barre = c && c.fait && !/ /.test(t) ? t.replace(/-/g, ' ') : t; return c ? /[a-zà-ÿ0-9]/i.test(t) ? '    '.repeat(cran(c)) + (c.fait ? '[x] ' : '- ') + barre : '' : t; }).join('\n');
+  }
+  async function lireImages(fichiers, avance) {
+    const w = await preparer(); let t = '';
+    for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); const { c, cases } = await image(fichiers[i]), { data } = await w.recognize(c, {}, { text: true, blocks: true }); t += (cases.length ? remettre(data.blocks, cases, c.height) : data.text) + '\n'; }
+    suivre = null; return t;
+  }
   Object.assign(Q, { lireListe, lireImages, preparer, ranger });
 })();

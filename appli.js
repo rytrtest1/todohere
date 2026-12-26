@@ -565,18 +565,18 @@
   $('poserici').onclick = () => { $('mesure').hidden = true; installer(); };
   $('revoir').onclick = () => { $('mesure').hidden = true; apprendre(); };
   // ---------- apporter une liste ----------
-  let lues = [];
+  let lues = []; const DIT = 'une capture d’écran de ta liste, ou une photo\nelle est lue ici, dans ton téléphone';
   function apporter(texte) {
-    taire(); fermer(); mot.blur(); clearTimeout(geste); $('mesure').hidden = true; $('source').hidden = false; $('tri').hidden = true; $('texte').value = ''; $('lire').hidden = true; $('captures').lastChild.textContent = 'choisir une capture'; $('captures').classList.remove('lit'); $('apporter').hidden = false; $('apporter').querySelector('h2').textContent = 'apporte ta liste'; if (texte) verifier(texte);
+    taire(); fermer(); mot.blur(); clearTimeout(geste); $('mesure').hidden = true; $('source').hidden = false; $('tri').hidden = true; $('texte').value = ''; $('lire').hidden = true; $('etat').textContent = DIT; $('captures').classList.remove('lit'); $('apporter').hidden = false; $('apporter').querySelector('h2').textContent = 'importe ta liste'; if (texte) verifier(texte);
   }
   function verifier(texte) {
     lues = Quand.lireListe(texte, new Date(), S.taches).map(x => ({ ...x, oui: !x.fait && !x.double })); const n = new Date();
-    if (!lues.length) { $('captures').classList.remove('lit'); $('captures').lastChild.textContent = 'rien de lisible, une autre ?'; return; }
+    if (!lues.length) { $('captures').classList.remove('lit'); $('etat').textContent = 'rien de lisible, prends une autre image'; return; }
     $('source').hidden = true; $('tri').hidden = false; $('apporter').scrollTop = 0;
     const compte = () => { const k = lues.filter(x => x.oui).length; $('apporter').querySelector('h2').textContent = k + (k > 1 ? ' choses' : ' chose'); const b = $('valider').querySelector('button'); b.textContent = k ? 'ajouter ' + k : 'fermer'; };
     $('tri').firstChild.replaceChildren(...lues.map(x => {
-      const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'), t = { mot: x.lu.mot, q: x.lu.q, r: x.lu.r }; b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/></svg>';
-      m.textContent = x.lu.mot; if (x.lu.sous) { e.textContent = x.lu.sous.join(', '); m.append(' ', e); } const dit = () => { d.textContent = [x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà là' : !x.oui ? 'laissé' : '', x.lu.q ? Quand.direPreuve(t, n) : '', x.lu.ou, x.lu.imp && 'important'].filter(Boolean).join(', '); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
+      const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'), t = { mot: x.lu.mot, q: x.lu.q, r: x.lu.r }; b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
+      m.textContent = x.lu.mot; if (x.lu.sous) { e.textContent = x.lu.sous.join(', '); m.append(' ', e); } const dit = () => { d.textContent = [x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà dans ta liste' : '', x.lu.q ? Quand.direPreuve(t, n) : '', x.lu.ou, x.lu.imp && 'important'].filter(Boolean).join(', '); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
       const w = document.createElement('div'); w.append(m, d); b.append(w); b.onclick = () => { x.oui = !x.oui; dit(); compte(); }; dit(); li.append(b); return li;
     })); compte();
   }
@@ -588,7 +588,7 @@
   $('laisser').onclick = () => { $('apporter').hidden = true; if (!S.taches.length) arriver(); };
   $('texte').oninput = () => { $('lire').hidden = !$('texte').value.trim(); }; $('lire').onclick = () => { $('texte').blur(); verifier($('texte').value); };
   $('photos').onchange = async () => {
-    const f = [...$('photos').files], z = $('captures'), dit = x => { z.lastChild.textContent = x; }; if (!f.length || z.classList.contains('lit')) return; z.classList.add('lit'); dit('je lis');
+    const f = [...$('photos').files], z = $('captures'), dit = x => { $('etat').textContent = x; }; if (!f.length || z.classList.contains('lit')) return; z.classList.add('lit'); dit('je lis');
     try { const t = await Quand.lireImages(f, p => dit('je lis, ' + Math.round(p * 100) + ' %')); if (!$('apporter').hidden) verifier(t); } catch (e) { z.classList.remove('lit'); dit('lecture impossible, colle plutôt le texte'); } $('photos').value = '';
   };
   $('autre').onclick = () => apporter();

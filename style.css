@@ -210,3 +210,10 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #moment{grid-template-columns:repeat(3,94px)}
 @media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}#plier{right:4px;width:36px}#loupe{left:4px;width:36px}}
 .deplie li:not(.ouverte):not(.fait) .mots:has(.etape){display:flex;flex-direction:column}.deplie li:not(.ouverte) .mots:has(.etape) .sous{order:2}
+/* l'introduction : la phrase juste au-dessus des signes, là où est le doigt ; le signe attendu respire */
+#guide{position:absolute;left:0;right:0;bottom:100%;margin:0;padding:40px 24px 14px;text-align:center;font-size:19px;line-height:25px;color:var(--encre);background:linear-gradient(transparent,#000 34px);opacity:0;transition:opacity .3s;pointer-events:none;text-wrap:balance;white-space:pre-line}
+#guide.vu{opacity:1}#guide span{display:block}#guide span+span{font-size:15px;line-height:22px;margin-top:2px;color:var(--doux)}
+#passer{position:absolute;z-index:3;right:0;top:calc(var(--haut) + 6px);min-height:44px;padding:0 24px;font-size:15px;color:var(--doux)}
+.lecon #liste{pointer-events:none;overflow:hidden}.lecon #nom{pointer-events:none}.lecon #micro{pointer-events:none}
+.lecon #liste .rond svg{opacity:.7}
+#moment .appelle{color:var(--encre);animation:appelle 1.5s ease-in-out infinite}@keyframes appelle{0%,100%{transform:scale(1);color:var(--doux)}50%{transform:scale(1.28);color:var(--encre)}}

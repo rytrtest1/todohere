@@ -3,8 +3,8 @@
   const neuf = () => ({ v: 1, vus: {}, matin: 9, vibre: true, deplie: false, lieu: null, tps: 0, nrj: 0, vu: 0, taches: [], brouillon: '' });
   let S = neuf();
   try { const x = JSON.parse(localStorage.getItem(CLE) || 'null'); if (x && x.v === 1) { S = x; } } catch (e) {}
-  S.vus ??= {}; S.matin ??= 9; S.vibre ??= true; Quand.regler({ matin: String(S.matin).padStart(2, '0') + ':00' });
-  const garder = () => { S.vu = Date.now(); try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} };
+  S.vus ??= {}; S.matin ??= 9; S.vibre ??= true; S.notifs ??= false; Quand.regler({ matin: String(S.matin).padStart(2, '0') + ':00' });
+  const garder = () => { S.vu = Date.now(); confier(); try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} };
   // dans Safari sur iPhone, ce qui est gardé peut être effacé après sept jours sans visite ; sur l'écran d'accueil, non
   const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
   const jour = t => Quand.iso(Quand.auj(new Date(t)));
@@ -25,7 +25,7 @@
   const VA = '<svg class="geste va" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.8 10.6l4.2 4.2 8.2-9.4"/></svg>', JETTE = '<svg class="geste jette" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.6 5.4h12.8M7.8 5.2V3.4h4.4v1.8M5.2 5.6l.8 11h8l.8-11M8.4 8.6v5M11.6 8.6v5"/></svg>';
   const HORLOGE = '<svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="9.5" cy="9" r="6.6"/><path d="M9.5 5.2V9l2.6 1.7"/></svg>';
   const ECLAIR = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M10.6 2.2L4.9 10h4.2l-.9 5.8L14 8H9.8z"/></svg>';
-  const PART = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 11V2.4M6.3 5.4l3.2-3.2 3.2 3.2M5.2 8.2H4v7.4h11V8.2h-1.2"/></svg>', AUCAL = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M16 8.6V6a2.4 2.4 0 0 0-2.4-2.4H5.4A2.4 2.4 0 0 0 3 6v7a2.4 2.4 0 0 0 2.4 2.4h3.4M3 7.4h13M6.6 2v3M12.4 2v3M13.6 10.6v5.6M10.8 13.4h5.6"/></svg>';
+  const PART = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 11V2.4M6.3 5.4l3.2-3.2 3.2 3.2M5.2 8.2H4v7.4h11V8.2h-1.2"/></svg>';
   const CALENDRIER = '<svg class="cal" viewBox="0 0 19 18" aria-hidden="true"><rect x="3" y="3.6" width="13" height="11.8" rx="2.4"/><path d="M3 7.4h13M6.6 2v3M12.4 2v3"/></svg>';
   const PUCES = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M7.4 4.4h8.6M7.4 9h8.6M7.4 13.6h8.6M3.4 4.4v.01M3.4 9v.01M3.4 13.6v.01"/></svg>';
   // ce qui reste de la liste, à la suite du titre : quatre au plus, puis le compte
@@ -44,12 +44,12 @@
   let ouverte = null; // { t, li, fini } : une seule à la fois
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function ligne(t, now, neuve, saut) {
-    const li = document.createElement('li'), b = document.createElement('button'), d = document.createElement('div'), s = document.createElement('span'), z = document.createElement('div'), i = document.createElement('i'), jour = document.createElement('input'), cl = document.createElement('button'), sg = document.createElement('div'), son = document.createElement('button'), bo = document.createElement('button'), im = document.createElement('button'), ou = document.createElement('button'), tp = document.createElement('button'), nr = document.createElement('button'), rg = document.createElement('div'), jl = document.createElement('div'), re = document.createElement('span'), so = document.createElement('div'), ls = document.createElement('button'), ev = document.createElement('button'), ca = document.createElement('button');
+    const li = document.createElement('li'), b = document.createElement('button'), d = document.createElement('div'), s = document.createElement('span'), z = document.createElement('div'), i = document.createElement('i'), jour = document.createElement('input'), cl = document.createElement('button'), sg = document.createElement('div'), son = document.createElement('button'), bo = document.createElement('button'), im = document.createElement('button'), ou = document.createElement('button'), tp = document.createElement('button'), nr = document.createElement('button'), rg = document.createElement('div'), jl = document.createElement('div'), re = document.createElement('span'), so = document.createElement('div'), ls = document.createElement('button'), ev = document.createElement('button');
     b.type = 'button'; b.className = 'rond'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-label', nommer(t));
     b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11.5"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
     d.className = 'mots'; z.className = 'quand'; s.tabIndex = 0; s.setAttribute('role', 'button'); s.textContent = t.mot;
     // le calendrier du téléphone, posé sans se voir par-dessus la date
-    jour.type = 'date'; jour.setAttribute('aria-label', 'changer la date'); sg.className = 'signes'; sg.append(son); son.type = 'button'; son.className = 'son'; son.innerHTML = CLOCHE(''); z.innerHTML = CALENDRIER; z.append(i, jour); cl.type = bo.type = im.type = 'button'; im.className = 'cloche fort'; cl.className = 'cloche'; bo.className = 'cloche boucle'; jl.className = 'jourligne'; jl.append(z, bo); rg.className = 'reglages'; rg.append(ou, tp, nr, im, ls, cl, ev, ca); ev.type = ca.type = 'button'; ev.className = ca.className = 'cloche'; ev.innerHTML = PART + 'envoyer'; /* le même ordre qu'au-dessus de la bulle, puis l'important et le rappel, le plus long en dernier */ d.append(s, re, so, jl, rg); re.className = 'reste'; so.className = 'sous'; ls.type = 'button'; ls.className = 'cloche';
+    jour.type = 'date'; jour.setAttribute('aria-label', 'changer la date'); sg.className = 'signes'; sg.append(son); son.type = 'button'; son.className = 'son'; son.innerHTML = CLOCHE(''); z.innerHTML = CALENDRIER; z.append(i, jour); cl.type = bo.type = im.type = 'button'; im.className = 'cloche fort'; cl.className = 'cloche'; bo.className = 'cloche boucle'; jl.className = 'jourligne'; jl.append(z, bo); rg.className = 'reglages'; rg.append(ou, tp, nr, im, ls, cl, ev); ev.type = 'button'; ev.className = 'cloche'; ev.innerHTML = PART + 'envoyer'; /* le même ordre qu'au-dessus de la bulle, puis l'important et le rappel, le plus long en dernier */ d.append(s, re, so, jl, rg); re.className = 'reste'; so.className = 'sous'; ls.type = 'button'; ls.className = 'cloche';
     ou.type = 'button'; ou.className = 'cloche ou'; // un seul mot, comme en haut, et le même geste : le toucher passe au suivant
     tp.type = nr.type = 'button'; tp.className = nr.className = 'cloche';
     li.append(b, d, sg); li.dataset.le = t.le;
@@ -68,7 +68,6 @@
       nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!t.nrj); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || 0] || 'non précisée'));
       im.setAttribute('aria-pressed', !!t.imp);
       ou.innerHTML = REPERE; ou.append(t.ou || 'lieu'); ou.setAttribute('aria-pressed', !!t.ou); ou.setAttribute('aria-label', 'où ça se fait : ' + (t.ou || 'partout'));
-      const mis = t.cal === signer(t); ca.hidden = !t.q; ca.innerHTML = AUCAL; ca.append(mis ? 'au calendrier' : 'calendrier'); ca.setAttribute('aria-pressed', mis); ca.setAttribute('aria-label', mis ? 'déjà au calendrier du téléphone' : 'mettre au calendrier du téléphone, qui sonne même appli fermée');
       const regle = t.r || t.rAvant; bo.hidden = !regle;
       if (regle) { bo.innerHTML = BOUCLE; bo.append(t.r ? Quand.direRegle(t.r, t.q && t.q.dit) : 'une seule fois'); bo.setAttribute('aria-pressed', !!t.r); }
       cl.innerHTML = CLOCHE(''); cl.append(r ? rappelCourt(t, r, n) : 'rappel'); cl.setAttribute('aria-label', r ? Quand.direRappel(r, n) : 'pas de rappel'); cl.setAttribute('aria-pressed', !!r);
@@ -127,12 +126,11 @@
     ls.onclick = e => { e.stopPropagation(); ecrit(); s.textContent = t.mot; ajouter(); etapes(true); };
 
     ev.onclick = async e => { e.stopPropagation(); ecrit(); s.textContent = t.mot; ajouter(); const x = await Dehors.envoyer(t, new Date()); garder(); if (x) annoncer({ envoyé: 'envoyé', copié: 'copié, à coller dans un message', refusé: 'ce téléphone ne laisse pas copier' }[x]); };
-    ca.onclick = async e => { e.stopPropagation(); ecrit(); s.textContent = t.mot; await auCalendrier([t]); date(); };
     // la cloche : couper le rappel, ou en demander un
     son.onclick = cl.onclick = e => {
       if (e.currentTarget === son && ouverte && !la()) return; // une autre tâche est ouverte : ce toucher la referme
       e.stopPropagation(); const r = prochain(t, new Date());
-      t.rappel = !r; t.depuis = Date.now(); delete t.fixe; if (!r) frisson(); garder(); date();
+      t.rappel = !r; t.depuis = Date.now(); delete t.fixe; if (!r) { frisson(); autoriser(); } garder(); date();
     };
     // « chaque lundi » : un toucher, et c'est une seule fois
     bo.onclick = e => { e.stopPropagation(); if (t.r) { t.rAvant = t.r; t.r = null; } else { t.r = t.rAvant; delete t.rAvant; } garder(); date(); };
@@ -401,13 +399,22 @@
   function annoncer(dit, ms = 3600) { clearTimeout(souffle); $('lu').classList.add('souffle'); dire('', dit); souffle = setTimeout(() => { if (!mot.value.trim()) dire('', ''); $('lu').classList.remove('souffle'); }, ms); }
 
   // ---------- dehors ----------
-  // La page ne sonne qu'ouverte. Le calendrier du téléphone, lui, sonne toujours : on peut lui confier un rappel, ou tous.
-  const signer = t => JSON.stringify([t.mot, t.q, t.r, t.rappel]);
-  async function auCalendrier(l) {
-    const now = new Date(), x = await Dehors.fichier(l.length === 1 ? 'rappel.ics' : 'rappels.ics', Dehors.calendrier(l, t => prochain(t, now), now), 'text/calendar');
-    if (x === 'enregistré') { l.forEach(t => { t.cal = signer(t); }); garder(); annoncer('ouvre le fichier pour l’ajouter au calendrier', 5200); } else if (x) annoncer('ici, le calendrier n’est pas accessible'); return x;
+  // ---------- sonner, même appli fermée ----------
+  // Le téléphone garde les textes, le serveur ne reçoit que les heures. On demande l'autorisation une seule fois, au premier rappel, quand elle a un sens.
+  function aVenir() {
+    const n = new Date(), l = [];
+    for (const t of S.taches) {
+      if (t.fait) continue; if (t.encore > +n) l.push({ at: t.encore, t });
+      const x = JSON.parse(JSON.stringify(t)); // ce qui revient : les prochaines fois aussi, même si l'appli reste fermée
+      for (let k = 0, v = n; k < (t.r ? 40 : 1) && l.length < 250; k++) { const d = prochain(x, v); if (d && +d - n < 60 * JOUR) l.push({ at: +d, t }); if (!t.r || !x.q) break; const j = new Date(x.q.j + 'T12:00'); x.fait = Math.max(+j, +v); Quand.renouveler(x, new Date(x.fait + JOUR)); if (x.fait) break; v = d ? new Date(Math.max(+v, +d)) : v; if (+new Date(x.q.j + 'T12:00') - n > 60 * JOUR) break; }
+    }
+    return l.sort((a, b) => a.at - b.at).slice(0, 250).map(({ at, t }) => ({ at, le: t.le, titre: t.mot, corps: restes(t) || (t.ou ? Quand.direOu(t.ou) : '') }));
   }
-  const aConfier = () => { const n = new Date(); return S.taches.filter(t => !t.fait && t.q && prochain(t, n) && t.cal !== signer(t)); };
+  let attend; const confier = () => { if (!Reveil.possible || !S.notifs) return; clearTimeout(attend); attend = setTimeout(() => Reveil.confier(aVenir()), 1200); };
+  async function autoriser(voulu) {
+    if (!Reveil.possible || S.notifs && Reveil.permis() || !voulu && (S.vus.notifs || Reveil.refuse())) return; S.vus.notifs = 1;
+    S.notifs = await Reveil.demander(); garder(); if (S.notifs) annoncer('le téléphone sonnera, même appli fermée'); else if (voulu) annoncer(Reveil.refuse() ? 'à autoriser dans les réglages du téléphone' : 'pas possible ici'); if (!$('mesure').hidden) reglages();
+  }
   // ce qui arrive : jamais à la place de ce qui est là, toujours en plus, et ça s'annule
   function accueillir(l, quoi) {
     const la = new Set(S.taches.map(t => t.le + t.mot)), neuves = l.filter(t => !la.has(t.le + t.mot)); if (!neuves.length) { annoncer(l.length ? 'tout y était déjà' : 'rien à reprendre'); return; }
@@ -460,7 +467,7 @@
     }
     const lus = Quand.couper(m, new Date()), doigt = { ...choix }, vu = posee, faites = lus.map((lu, k) => creer(lu, m, doigt, vu, k));
     const t = faites[faites.length - 1]; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t); recu(t);
-    if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) souffler('cloche', 'la cloche sonne si l’appli est ouverte'); montrerGestes();
+    if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'la cloche sonne si l’appli est ouverte'); else autoriser(); } montrerGestes();
     // coupé à tort : un mot remet la phrase en une seule tâche
     if (lus.length > 1 || lus[0].sous && lus[0].sous.length > 1) revenirSur(lus.length > 1 ? lus.length + ' tâches' : 'liste de ' + lus[0].sous.length, t, () => { S.taches = S.taches.filter(x => !faites.includes(x)); derniere = creer(Quand.lire(m, new Date()), m, doigt, vu, 0); }, 'regrouper');
   };
@@ -494,12 +501,12 @@
   haut.onmousedown = e => { if (encours) e.preventDefault(); }; // sans ça, toucher un signe refermerait le clavier
   function mesurer() { fermer(); reglages(); $('ecran').hidden = !IPHONE; $('vide').firstChild.textContent = 'effacer toutes mes tâches'; sur = false; mot.blur(); $('mesure').hidden = false; $('mesure').scrollTop = 0; }
   let sur = false;
-  $('confier').onclick = async () => { const l = aConfier(); if (!l.length) return; const x = await auCalendrier(l); $('confier').lastChild.textContent = x === 'enregistré' ? 'ouvre le fichier' : x ? 'pas possible ici' : l.length; };
+  $('notifs').onclick = async () => { if (!Reveil.possible) return; if (S.notifs && Reveil.permis()) { S.notifs = false; garder(); await Reveil.taire(); reglages(); } else await autoriser(true); };
   $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver(S.taches), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
   $('reprendre').onclick = () => $('fichier').click();
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const l = Dehors.relire(await f.text()); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l) : annoncer('ce fichier ne vient pas de to do here'); };
   function reglages() {
-    $('matin').lastChild.textContent = S.matin + ' h'; $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; const c = aConfier().length, k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('confier').lastChild.textContent = c || (S.taches.some(t => t.cal) ? 'à jour' : 'aucun'); $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
+    $('matin').lastChild.textContent = S.matin + ' h'; $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'Pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'Ce navigateur ne permet pas d’être prévenu appli fermée.' : 'Pour te prévenir appli fermée, un serveur garde l’heure de tes rappels, jamais leur texte.'; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
     const f = S.taches.filter(t => t.fait).sort((a, b) => b.fait - a.fait); $('faites').hidden = !f.length;
     $('faites').querySelector('.choix').replaceChildren(...f.map(t => { const b = document.createElement('button'), s = document.createElement('span'), m = document.createElement('em'), d = new Date(t.fait); b.type = 'button'; s.textContent = nommer(t); m.textContent = d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); b.append(s, m); b.onclick = () => { t.fait = null; garder(); reglages(); vue = ''; montrer(); }; return b; }));
   }
@@ -541,7 +548,7 @@
   setInterval(() => { if (!document.hidden) veiller(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) veiller(); });
   setInterval(() => { if (!document.hidden) { passer(); montrer(); } }, 6e4); // « demain » devient « aujourd'hui » tout seul
-  passer(); montrer(); veiller();
+  passer(); montrer(); veiller(); addEventListener('online', confier);
   const venu = () => { if (/#recu=/.test(location.hash)) { const h = location.hash; history.replaceState(null, '', location.pathname + location.search); recevoir(h); } }; addEventListener('hashchange', venu); venu();
   arriver();
 }

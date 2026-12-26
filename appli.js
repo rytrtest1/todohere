@@ -377,7 +377,7 @@
   const attendre = ms => new Promise(r => setTimeout(r, ms));
   function taire() { if (!montre) return; montre = 0; guider(); $('bulle').classList.remove('montre'); $('dessus').classList.remove('montre-aussi'); $('gris').lastChild.textContent = ''; $('gris').scrollLeft = 0; $('gris').classList.remove('vu'); encours = null; moment(); dire('', ''); }
   async function arriver(guide) {
-    if (lecon || montre || S.vus.arrivee || S.taches.length || mot.value || document.activeElement === mot) return;
+    if (lecon || montre || !$('apporter').hidden || S.vus.arrivee || S.taches.length || mot.value || document.activeElement === mot) return;
     if (!S.vus.installer && Ecran.propose()) return installer();
     if (!S.vus.lecon) return apprendre();
     const moi = montre = Date.now(), g = $('gris').lastChild, la = () => montre === moi && !document.hidden; await attendre(700); if (!la()) return montre === moi && taire();
@@ -433,17 +433,19 @@
       moi.touche = null; b.classList.remove('appelle'); if (!la()) return; frisson(); e.fait(); vue = ''; montrer(); monte(b.lastChild); await lue(520); if (!la()) return; guider(e.puis); await lue(e.long || 2300); if (!la()) return;
     }
     S.lieu = null; S.tps = S.nrj = 0; vue = ''; montrer(); guider('éteins les signes, tout revient', 'touche encore pour changer'); await lue(3400); if (!la()) return;
+    if (!moi.vraie.taches.length) { S.taches = []; vue = ''; montrer(); guider('tu as déjà une liste ailleurs ?'); $('oui').hidden = false; const x = await new Promise(ok => { moi.choix = ok; }); $('oui').hidden = true; if (!la()) return; if (x === 'oui') { finirLecon(); return apporter(); } }
     finirLecon(true);
   }
   // on retrouve sa liste ; si elle est vide, la bulle montre comment on écrit
   function finirLecon(suite) {
-    if (!lecon) return; const l = lecon; lecon = null; if (l.suite) l.suite(); if (l.touche) l.touche('lieu'), l.touche('temps'), l.touche('energie');
+    if (!lecon) return; const l = lecon; lecon = null; if (l.suite) l.suite(); if (l.choix) l.choix('non'); $('oui').hidden = true; if (l.touche) l.touche('lieu'), l.touche('temps'), l.touche('energie');
     S = l.vraie; S.vus.lecon = 1; for (const e of ETAPES) $(e.signe).classList.remove('appelle'); $('appli').classList.remove('lecon'); $('passer').hidden = true; guider();
     mot.value = S.brouillon || ''; garder(); pret(); vue = ''; montrer();
     if (suite && !S.taches.length) { S.vus.arrivee = 0; guider('à toi', 'écris comme tu parles'); arriver(true); } else if (suite) { guider('à toi'); setTimeout(() => { if (!lecon) guider(); }, 1800); }
   }
+  $('oui').onclick = e => { const b = e.target.closest('button'); if (b && lecon && lecon.choix) { e.stopPropagation(); lecon.choix(b.dataset.x); } };
   $('passer').onclick = e => { e.stopPropagation(); finirLecon(); arriver(); };
-  $('appli').addEventListener('click', e => { if (!lecon || e.target.closest('#passer, #bulle')) return; e.stopPropagation(); e.preventDefault(); const b = e.target.closest('#moment button'); if (lecon.touche) lecon.touche(b ? b.id : ''); else if (lecon.suite) lecon.suite(); }, true);
+  $('appli').addEventListener('click', e => { if (!lecon || e.target.closest('#passer, #bulle, #oui')) return; e.stopPropagation(); e.preventDefault(); const b = e.target.closest('#moment button'); if (lecon.touche) lecon.touche(b ? b.id : ''); else if (lecon.suite) lecon.suite(); }, true);
 
   // 2. Une phrase courte sous la bulle, quelques secondes, puis plus jamais
   let souffle;
@@ -493,7 +495,9 @@
   }
 
   mot.value = S.brouillon || ''; pret();
-  mot.addEventListener('paste', e => { const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do here"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean); document.execCommand('insertText', false, l.length > 1 && /:$/.test(l[0]) ? l[0] + ' ' + l.slice(1).join(', ') : l.join(', ')); });
+  mot.addEventListener('paste', e => { const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do here"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean), tete = l.length > 1 && /:$/.test(l[0]), nues = tete ? l.slice(1) : l;
+    if (!nues.every(y => { const c = Quand.courses(y, new Date()); return c && c.items.length === 1 && !c.titre; }) && !(tete && !/\n\s*\n/.test(x.trim()) && !Quand.verbe(nues[0]))) { mot.value = S.brouillon = ''; pret(); return apporter(x); }
+    document.execCommand('insertText', false, tete ? l[0] + ' ' + nues.join(', ') : l.join(', ')); });
   mot.onfocus = () => { finirLecon(); guider(); taire(); S.vus.arrivee = 1; fermer(); };
   $('bulle').addEventListener('pointerdown', taire, true); $('moment').addEventListener('pointerdown', taire, true);
   mot.oninput = () => { taire(); clearTimeout(souffle); $('lu').classList.remove('souffle'); if (jetee) oublier(); if (!cherche) S.brouillon = mot.value; garder(); pret(); if (cherche) montrer(); };
@@ -560,6 +564,34 @@
   $('notifs').onclick = async () => { if (!Reveil.possible) return; if (S.notifs && Reveil.permis()) { S.notifs = false; garder(); await Reveil.taire(); reglages(); } else await autoriser(true); };
   $('poserici').onclick = () => { $('mesure').hidden = true; installer(); };
   $('revoir').onclick = () => { $('mesure').hidden = true; apprendre(); };
+  // ---------- apporter une liste ----------
+  let lues = [];
+  function apporter(texte) {
+    taire(); fermer(); mot.blur(); clearTimeout(geste); $('mesure').hidden = true; $('source').hidden = false; $('tri').hidden = true; $('texte').value = ''; $('lire').hidden = true; $('captures').lastChild.textContent = 'choisir une capture'; $('captures').classList.remove('lit'); $('apporter').hidden = false; $('apporter').querySelector('h2').textContent = 'apporte ta liste'; if (texte) verifier(texte);
+  }
+  function verifier(texte) {
+    lues = Quand.lireListe(texte, new Date(), S.taches).map(x => ({ ...x, oui: !x.fait && !x.double })); const n = new Date();
+    if (!lues.length) { $('captures').classList.remove('lit'); $('captures').lastChild.textContent = 'rien de lisible, une autre ?'; return; }
+    $('source').hidden = true; $('tri').hidden = false; $('apporter').scrollTop = 0;
+    const compte = () => { const k = lues.filter(x => x.oui).length; $('apporter').querySelector('h2').textContent = k + (k > 1 ? ' choses' : ' chose'); const b = $('valider').querySelector('button'); b.textContent = k ? 'ajouter ' + k : 'fermer'; };
+    $('tri').firstChild.replaceChildren(...lues.map(x => {
+      const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'), t = { mot: x.lu.mot, q: x.lu.q, r: x.lu.r }; b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/></svg>';
+      m.textContent = x.lu.mot; if (x.lu.sous) { e.textContent = x.lu.sous.join(', '); m.append(' ', e); } const dit = () => { d.textContent = [x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà là' : !x.oui ? 'laissé' : '', x.lu.q ? Quand.direPreuve(t, n) : '', x.lu.ou, x.lu.imp && 'important'].filter(Boolean).join(', '); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
+      const w = document.createElement('div'); w.append(m, d); b.append(w); b.onclick = () => { x.oui = !x.oui; dit(); compte(); }; dit(); li.append(b); return li;
+    })); compte();
+  }
+  $('valider').querySelector('button').onclick = () => {
+    const l = lues.filter(x => x.oui); $('apporter').hidden = true; if (!l.length) return; S.vus.arrivee = S.vus.lecon = 1;
+    const la = l.map((x, k) => creer(x.lu, x.dit, {}, null, k)); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; derniere = null;
+    revenirSur(la.length + (la.length > 1 ? ' ajoutées' : ' ajoutée'), la[0], () => { S.taches = S.taches.filter(t => !la.includes(t)); }); if (la.some(t => prochain(t, new Date()))) autoriser(); montrerGestes();
+  };
+  $('laisser').onclick = () => { $('apporter').hidden = true; if (!S.taches.length) arriver(); };
+  $('texte').oninput = () => { $('lire').hidden = !$('texte').value.trim(); }; $('lire').onclick = () => { $('texte').blur(); verifier($('texte').value); };
+  $('photos').onchange = async () => {
+    const f = [...$('photos').files], z = $('captures'), dit = x => { z.lastChild.textContent = x; }; if (!f.length || z.classList.contains('lit')) return; z.classList.add('lit'); dit('je lis');
+    try { const t = await Quand.lireImages(f, p => dit('je lis, ' + Math.round(p * 100) + ' %')); if (!$('apporter').hidden) verifier(t); } catch (e) { z.classList.remove('lit'); dit('lecture impossible, colle plutôt le texte'); } $('photos').value = '';
+  };
+  $('autre').onclick = () => apporter();
   $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver(S.taches), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
   $('reprendre').onclick = () => $('fichier').click();
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const l = Dehors.relire(await f.text()); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l) : annoncer('ce fichier ne vient pas de to do here'); };

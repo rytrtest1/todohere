@@ -1,5 +1,5 @@
 // Avec du réseau, la dernière version ; sans réseau, celle d'avant.
-const NOM = 'to-do-here', TOUT = ['./', 'style.css', 'appli.js', 'quand.js', 'couper.js', 'courses.js', 'dehors.js', 'reveil.js', 'ecran.js', 'manifest.webmanifest', 'logo.svg', 'icone-180.png', 'icone-192.png', 'police/instrument-sans.woff2'];
+const NOM = 'to-do-here', TOUT = ['./', 'style.css', 'appli.js', 'quand.js', 'couper.js', 'courses.js', 'dehors.js', 'reveil.js', 'ecran.js', 'importer.js', 'manifest.webmanifest', 'logo.svg', 'icone-180.png', 'icone-192.png', 'police/instrument-sans.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NOM).then(c => c.addAll(TOUT))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

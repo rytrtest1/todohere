@@ -152,7 +152,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #mot{height:52px}#ok{width:40px;margin-right:5px}
 #micro{right:0;width:40px;margin-right:1px;justify-items:center;color:var(--doux)}#micro svg{width:20px;height:20px}
 #lu{align-items:flex-start;height:calc(max(var(--bas),24px) + 8px);min-height:0;padding:6px 24px 0 50px;font-size:15px;color:var(--encre);pointer-events:none}
-#annuler{left:0;right:0;bottom:100%;margin:0 auto;width:fit-content;padding:0 24px;font-size:15px;background:radial-gradient(closest-side,#000 60%,transparent)}
+#annuler{left:0;right:0;bottom:100%;margin:0 auto;width:fit-content;padding:0 24px;font-size:15px;background:#000;border-radius:22px;box-shadow:0 0 16px 12px #000}
 #alerte{padding:16px 20px 6px 37px}#alerte p+p{font-size:15px}
 #mesure{padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 30px)}
 #mesure h2{font-size:12px;font-weight:600;letter-spacing:.17em;margin:38px 0 10px;color:var(--doux)}
@@ -225,3 +225,15 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #comment svg{flex:none;width:26px;height:26px;fill:none;stroke:var(--encre);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#comment .menu{width:16px;height:16px;vertical-align:-3px;margin:0 1px;stroke:var(--doux);stroke-width:1.7}#comment .menu[aria-label$=points],#comment li>svg:has(path[d^="M12 5.5"]){stroke-width:2.6}
 #ajouter{flex:none;width:100%;max-width:330px;height:54px;margin-top:clamp(20px,4vh,36px);border:1px solid var(--trait);border-radius:27px;background:var(--fond)}
 #ici{flex:none;min-height:48px;margin-top:auto;padding:0 24px;font-size:15px;color:var(--sombre)}
+#oui{position:absolute;inset:0;z-index:2;display:flex;justify-content:center;gap:34px;background:#000}#oui button{min-height:48px;font-size:19px}#oui button+button{color:var(--doux)}
+/* apporter une liste d'ailleurs */
+#apporter{position:absolute;inset:0;z-index:5;background:#000;padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 24px);overflow:auto;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
+#apporter h2{margin:0;text-align:center;font-size:12px;line-height:44px;font-weight:600;letter-spacing:.17em;padding-left:.17em;text-transform:uppercase}
+#laisser{position:absolute;top:calc(var(--haut) + 6px);right:11px;width:44px;height:44px;display:grid;place-items:center;color:var(--doux)}#laisser svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}
+#captures,.gros{position:relative;display:grid;place-items:center;width:100%;min-height:54px;border:1px solid var(--trait);border-radius:27px;background:var(--fond);text-align:center}
+#captures{margin-top:18px;cursor:pointer}#captures input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}#captures.lit{color:var(--doux);pointer-events:none}#captures.lit span{animation:ecoute 1.3s ease-in-out infinite}
+#source p{margin:12px 8px 26px;font-size:15px;line-height:20px;color:var(--doux);text-align:center;text-wrap:balance}
+#texte{display:block;width:100%;resize:none;border:1px solid var(--trait);border-radius:24px;background:none;color:inherit;font:inherit;padding:14px 20px;outline:0;margin-bottom:14px}#texte::placeholder{color:var(--sombre);opacity:1}
+#tri ul{list-style:none;margin:10px -12px 0;padding:0 0 130px}#tri li button{display:flex;gap:12px;width:100%;padding:11px 12px;text-align:left}#tri li svg{flex:none;width:14px;height:14px;margin-top:5px;fill:none;stroke:var(--doux);stroke-width:2.1;overflow:visible}#tri li div{flex:1}#tri li span{overflow-wrap:anywhere}#tri em{font-style:normal;color:var(--doux);margin-left:3px}#tri small{display:block;font-size:15px;line-height:20px;color:var(--doux)}#tri small:empty{display:none}
+#tri .non span,#tri .non small,#tri .non em{color:var(--sombre)}#tri .non span{text-decoration:line-through;text-decoration-thickness:1px}#tri .non svg{opacity:.45}
+#valider{position:sticky;bottom:calc(-24px - var(--bas));margin:0 -12px;padding:34px 0 calc(var(--bas) + 24px);background:linear-gradient(transparent,#000 34px)}#tri ul{padding-bottom:0}#valider p{margin:0 0 12px;text-align:center;font-size:15px;color:var(--doux)}

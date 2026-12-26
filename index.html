@@ -23,7 +23,7 @@
 <h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1>
 <p id="rien" hidden></p>
 <ul id="liste" aria-label="à faire"></ul>
-<div id="dessus"><p id="guide" aria-live="polite"><span></span><span></span></p><div id="oui" hidden><button type="button" data-x="oui">l’importer</button><button type="button" data-x="non">commencer ici</button></div><div id="moment" role="group" aria-label="en ce moment"><button type="button" id="lieu"></button><button type="button" id="temps"></button><button type="button" id="energie"></button></div><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><button type="button" id="plier" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M3.4 4h.01M7 4h9M7 9h9M7 14h9M7 9h.01M7 14h.01"/></svg></button><button id="annuler" type="button" hidden>annuler</button></div>
+<div id="dessus"><p id="guide" aria-live="polite"><span></span><span></span></p><div id="moment" role="group" aria-label="en ce moment"><button type="button" id="lieu"></button><button type="button" id="temps"></button><button type="button" id="energie"></button></div><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><button type="button" id="plier" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M3.4 4h.01M7 4h9M7 9h9M7 14h9M7 9h.01M7 14h.01"/></svg></button><button id="annuler" type="button" hidden>annuler</button></div>
 <form id="bulle" autocomplete="off">
 <div id="champ"><p id="gris" aria-hidden="true"><b></b><span></span></p><input id="mot" type="text" enterkeyhint="done" autocapitalize="none" placeholder="écris ou dicte" aria-label="une chose à faire"></div>
 <button id="ok" type="submit" aria-label="ajouter"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 18V4M5 10l6-6 6 6"/></svg></button>
@@ -31,15 +31,14 @@
 </form>
 <p id="lu" aria-live="polite"><b></b><span></span></p>
 <section id="apporter" hidden aria-label="importer une liste">
-<button id="laisser" type="button" aria-label="fermer"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M4.2 3.7l10.6 10.6M14.8 3.7L4.2 14.3"/></svg></button>
-<h2>importe ta liste</h2>
+<h2>to do here</h2>
 <div id="source">
-<label id="captures"><input id="photos" type="file" accept="image/*" multiple aria-label="importer une capture d’écran ou une photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4v11.2M8.2 11L12 14.8 15.8 11M7.4 9.2H5.6v11.2h12.8V9.2h-1.8"/></svg></label>
-<p id="etat" aria-live="polite"></p>
-<textarea id="texte" rows="5" placeholder="ou colle un texte" autocapitalize="none" spellcheck="false" aria-label="texte à coller"></textarea>
-<button id="lire" class="gros" type="button" hidden>lire</button>
+<div id="feuille" aria-hidden="true"><div id="modele"><p>Payer la facture vendredi</p><p>Racheter des ampoules</p><p>Réserver le train</p><p>Rendre les livres mardi</p></div><img id="vue" alt="" hidden><hr hidden></div>
+<h3 id="etat" aria-live="polite"><span></span><small></small></h3>
+<label id="captures" class="gros"><input id="photos" type="file" accept="image/*" multiple aria-label="importer ma liste"><span>importer ma liste</span></label>
+<button id="laisser" type="button"></button>
 </div>
-<div id="tri" hidden><ul></ul><div id="valider"><p>décoche ce que tu ne veux pas</p><button class="gros" type="button"></button></div></div>
+<div id="tri" hidden><ul></ul><div id="valider"><p>décoche ce que tu ne veux pas</p><button id="jeter" type="button">annuler</button><button id="garde" class="gros" type="button"></button></div></div>
 </section>
 <section id="installer" hidden aria-label="mettre l’appli sur l’écran d’accueil">
 <h2>to do here</h2>

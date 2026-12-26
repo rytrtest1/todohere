@@ -53,14 +53,18 @@
 
   // ---------- lire une image, ici, dans le téléphone ----------
   let ouvrier = null, suivre = null;
-  async function preparer() {
-    if (ouvrier) return ouvrier; if (!window.Tesseract) await new Promise((oui, non) => { const s = document.createElement('script'); s.src = 'lecture/tesseract.min.js'; s.onload = oui; s.onerror = non; document.head.append(s); });
-    const ici = new URL('lecture/', location.href).href; return ouvrier = await Tesseract.createWorker('fra', 1, { workerPath: ici + 'worker.min.js', corePath: ici + 'tesseract-core-simd-lstm.wasm.js', langPath: ici.replace(/\/$/, ''), gzip: true, cacheMethod: 'none', workerBlobURL: false, logger: m => suivre && m.status === 'recognizing text' && suivre(m.progress) });
+  // une seule fois, même demandé deux fois de suite ; un échec se retente
+  const preparer = () => ouvrier ||= charger().catch(e => { ouvrier = null; throw e; });
+  async function charger() {
+    if (!window.Tesseract) await new Promise((oui, non) => { const s = document.createElement('script'); s.src = 'lecture/tesseract.min.js'; s.onload = oui; s.onerror = non; document.head.append(s); });
+    const ici = new URL('lecture/', location.href).href; return Tesseract.createWorker('fra', 1, { workerPath: ici + 'worker.min.js', corePath: ici + 'tesseract-core-simd-lstm.wasm.js', langPath: ici.replace(/\/$/, ''), gzip: true, cacheMethod: 'none', workerBlobURL: false, logger: m => suivre && m.status === 'recognizing text' && suivre(m.progress) });
   }
+  // la liste est importée : le lecteur rend sa mémoire au téléphone
+  function ranger() { const o = ouvrier; ouvrier = null; if (o) o.then(w => w.terminate()).catch(() => {}); }
   async function image(fichier) { // ni trop grande, ni trop petite, et en gris
     const b = await createImageBitmap(fichier), k = Math.min(2, 1500 / b.width, 9000 / b.height), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
     const x = c.getContext('2d'); x.filter = 'grayscale(1)'; x.drawImage(b, 0, 0, c.width, c.height); return c;
   }
   async function lireImages(fichiers, avance) { const w = await preparer(); let t = ''; for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); t += (await w.recognize(await image(fichiers[i]))).data.text + '\n'; } suivre = null; return t; }
-  Object.assign(Q, { lireListe, lireImages });
+  Object.assign(Q, { lireListe, lireImages, preparer, ranger });
 })();

@@ -243,7 +243,15 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 @media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
 /* l'introduction : la phrase juste au-dessus des signes, là où est le doigt ; le signe attendu respire */
 #guide{position:absolute;left:0;right:0;bottom:100%;margin:0;padding:40px 24px 14px;text-align:center;font-size:19px;line-height:25px;color:var(--encre);background:linear-gradient(transparent,#000 34px);opacity:0;transition:opacity .3s;pointer-events:none;text-wrap:balance;white-space:pre-line}
-#guide.vu{opacity:1}#guide span{display:block}#guide span+span{font-size:15px;line-height:22px;margin-top:2px;color:var(--doux)}
+#guide.vu{opacity:1}
+/* le tutoriel dans la liste, et la fiche des gestes */
+#liste .jourtitre:has(.passer){display:flex}#liste .jourtitre .passer{width:auto;flex:none;padding:0 12px 0 24px;color:var(--sombre)}
+.respire svg{animation:respire 1.5s ease-in-out infinite}@keyframes respire{50%{opacity:.25}}#moment button.respire,#retour.respire,#dates.respire{color:var(--encre)!important}
+#fiche{position:absolute;inset:0;z-index:6;background:#000;padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 30px);overflow:auto;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
+#fiche h2{margin:34px 0 6px;font-size:12px;line-height:18px;font-weight:600;letter-spacing:.17em;text-transform:uppercase;color:var(--doux)}#fiche>h2:first-of-type{margin:14px 0 18px;line-height:24px}
+#fiche ul{list-style:none;margin:0;padding:0}#fiche li{display:flex;gap:18px;padding:10px 0}#fiche li svg{flex:none;width:24px;height:24px;fill:none;stroke:var(--encre);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}#fiche p{margin:0;font-size:19px;line-height:24px;color:var(--encre)}#fiche small{display:block;font-size:15px;line-height:21px;color:var(--doux)}
+#fiche .b{fill:var(--encre)}#fiche .g{fill:var(--doux);stroke:var(--doux)}#fiche .s{fill:#444;stroke:#444}#fiche .choix button{display:flex;align-items:center;width:100%;min-height:52px;text-align:left;border-top:1px solid var(--trait);border-bottom:1px solid var(--trait)}
+#fermerf{position:absolute;top:calc(var(--haut) + 6px);right:8px;width:52px;height:48px;display:grid;place-items:center;color:var(--sombre)}#fermerf svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#guide span{display:block}#guide span+span{font-size:15px;line-height:22px;margin-top:2px;color:var(--doux)}
 
 /* ce que l'appli suppose : gris. Ce qui a été dit ou touché : blanc */
 #moment{grid-template-columns:repeat(3,90px)}@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
@@ -262,7 +270,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* on écrit dans la note : la bulle s'efface, la note prend toute la place jusqu'au clavier */
 /* ---------- deux voix ----------
    En minuscules, ce que la personne a écrit. En petites capitales, tout ce que dit l'appli : dates, heures, durées, lieux, boutons, messages. Les champs où l'on écrit, et les phrases entières (tutoriel, explications) restent en minuscules. */
-#moment button,#liste .cloche,#liste .quand i,#liste .dv,#liste .rap .quand_,#lu span,#annuler,#averti,#compte_,#reglette b,.bande i,.mois>div:first-child,.pied button,#alerte p+p,#alerte button,#mesure .choix button>span,#mesure .choix em,#ici,#ajouter,#laisser,#garde,#jeter,#captures label,#rien{text-transform:uppercase;font-size:12.5px;font-weight:500;letter-spacing:.065em}
+#moment button,#liste .cloche,#liste .quand i,#liste .dv,#liste .rap .quand_,#lu span,#annuler,#averti,#compte_,#reglette b,.bande i,.mois>div:first-child,.pied button,#alerte p+p,#alerte button,#mesure .choix button>span,#fiche .choix button>span,#mesure .choix em,#ici,#ajouter,#laisser,#garde,#jeter,#captures label,#rien{text-transform:uppercase;font-size:12.5px;font-weight:500;letter-spacing:.065em}
 #liste li .dv{font-size:12.5px}#averti button,#liste .dv button,#compte_ span{text-transform:inherit;font:inherit;letter-spacing:inherit}/* temps, lieu, énergie : toujours sur une seule ligne, dans cet ordre, comme au-dessus de la bulle */#liste .ouverte .reglages{grid-template-columns:repeat(3,1fr);margin-right:8px}/* le rappel, à côté de la date, au-dessus du lieu ; une date longue le pousse, une très longue le renvoie à la ligne */#liste .ouverte .jourligne{column-gap:0;margin-right:8px}#liste .ouverte .jourligne>.quand{min-width:33.333%;padding-right:16px;box-sizing:border-box}#liste .ouverte .jourligne .rap .quand_{padding-right:0}
 #liste .ouverte .reglages .fort{grid-column:1/-1;justify-self:start}
 @media (max-width:374px){#liste .ouverte :is(.reglages,.jourligne){margin-right:0}#liste .ouverte .jourligne>.quand{padding-right:8px}#liste .ouverte .reglages .cloche{font-size:11.5px;letter-spacing:.04em}#liste .ouverte .reglages svg{margin-right:6px}}#cadran .roues>span{text-transform:uppercase;font-size:14px}

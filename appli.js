@@ -7,7 +7,7 @@
   // ce que la personne a choisi elle-même, pour le proposer la prochaine fois. Jamais ce que l'appli a deviné seule.
   const choisi_ = new Map(), etudier = () => { if (choisi_.size) { for (const [t, ks] of choisi_) if (S.taches.includes(t)) Devine.apprendre(S.appris, t, ks); choisi_.clear(); } };
   if (!S.appris) { S.appris = {}; for (const t of [...S.taches].sort((a, b) => a.le - b.le)) { const ks = ['tps', 'nrj', 'ou'].filter(k => t[k] || t.non && t.non[k]); if (ks.length) Devine.apprendre(S.appris, t, ks); } }
-  const garder = () => { S.vu = Date.now(); confier(); etudier(); try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} retenir(); };
+  const garder = () => { S.vu = Date.now(); confier(); etudier(); bientot(); try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} retenir(); };
   // dans Safari sur iPhone, ce qui est gardé peut être effacé après sept jours sans visite ; sur l'écran d'accueil, non
   const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
   const jour = t => Quand.iso(Quand.auj(new Date(t)));
@@ -51,14 +51,15 @@
   const montrees = t => !!t.sous && !t.fait && (cherche && mot.value.trim() ? t.sous.some(x => trouve({ mot: x.m }, mot.value.trim())) : !!t.dep);
   const nommer = t => (t.mot + ' ' + restes(t)).trim();
   const TOUR = [null, 'maison', 'travail', 'dehors'], suivant = l => TOUR[(TOUR.indexOf(l || null) + 1) % 4], REPERE = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 16.2c3-3.1 4.9-5.7 4.9-8.2a4.9 4.9 0 0 0-9.8 0c0 2.5 1.9 5.1 4.9 8.2z"/><path d="M9.5 6.6a1.5 1.5 0 1 0 .01 0z"/></svg>';
-  const supposer = t => Devine.supposer(t, S.appris);
+  const supposer = t => t.tuto ? t.tuto === 'ouvrir' && ouverte && ouverte.t === t && !t.tps && !(t.non && t.non.tps) ? { tps: 1 } : {} : Devine.supposer(t, S.appris);
+  const miennes_ = () => S.taches.filter(t => !t.tuto), vues_ = () => tri ? S.taches.filter(t => t.tuto === 'ex') : S.taches, leGroupe = (t, now) => t.tuto ? 0 : Quand.groupe(t, now);
   // un temps ou une énergie choisis en haut : on veut voir ce genre de choses-là. Les autres crans se cachent, et ce qui n'a pas été précisé reste, plus bas.
   // « court » : les courtes. « 20 min », réglé en glissant : tout ce qui tient en vingt minutes.
   const NOMINAL = [0, 10, 30, 90], tient = t => S.min ? (t.min || NOMINAL[t.tps]) <= S.min : t.tps === S.tps;
   const trop = t => S.lieu && t.ou && t.ou !== S.lieu ? 'lieu' : S.tps && t.tps && !tient(t) ? 'temps' : S.nrj && t.nrj && t.nrj !== S.nrj ? 'energie' : null, ici = t => !trop(t), doute = (t, g = supposer(t)) => !!(S.tps && g.tps && !tient(g) || S.lieu && g.ou && g.ou !== S.lieu || S.nrj && g.nrj && g.nrj !== S.nrj), accord = t => { const g = supposer(t); if (doute(t, g)) return -1; return (S.tps && (t.tps || g.tps) && tient(t.tps ? t : g) ? 1 : 0) + (S.nrj && (t.nrj || g.nrj) === S.nrj ? 1 : 0) + (S.lieu && (t.ou || g.ou) === S.lieu ? 1 : 0); };
   // ce qu'on a dit peut cacher ; ce que l'appli suppose peut faire monter, ou pâlir en bas de la liste filtrée, jamais cacher. Refusé une fois, elle ne le suppose plus.
   // « absolument » vaut pour cette fois ; un « ! » posé au doigt vaut pour la prochaine
-  const refuser = (t, o, dit) => { for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o) { if (!o[k]) (t.non ??= {})[k] = 1; if (t !== encours && !(k === 'imp' && dit)) choisi_.set(t, (choisi_.get(t) || new Set()).add(k)); } };
+  const refuser = (t, o, dit) => { if (t.tuto) { guider('en blanc, c’est toi qui l’as dit', 'en sombre, rien encore'); return; } if (!dit && t !== encours) { su('gris'); if (ouverte) guider(); } for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o) { if (!o[k]) (t.non ??= {})[k] = 1; if (t !== encours && !(k === 'imp' && dit)) choisi_.set(t, (choisi_.get(t) || new Set()).add(k)); } };
   const partie = t => t.fait && !depart && Date.now() - t.fait > 800; // faite : elle se raye, puis s'en va
   const prochain = (t, now) => { const d = Quand.rappel(t, now); return d && +d > +now ? d : null; };
   // toujours le jour et l'heure : « demain 9 h », « jeudi 18 h »
@@ -71,6 +72,7 @@
     const L = $('liste'), a = L.getBoundingClientRect(), b = x.getBoundingClientRect(), bas = b.bottom - a.bottom + 10, haut = b.top - a.top - 6;
     const d = haut < 0 || b.height > a.height - 16 ? haut : bas > 0 ? Math.min(bas, haut) : 0; if (Math.abs(d) > 1) L.scrollBy({ top: d, behavior: doux ? 'smooth' : 'auto' });
   }
+  let tri = null; // la leçon du tri, quand elle est en cours
   let ouverte = null; // { t, li, fini } : une seule à la fois
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function ligne(t, now, neuve, saut) {
@@ -97,7 +99,7 @@
       const g = t.fait ? {} : supposer(t), gris = (x, k) => x.classList.toggle('devine', k in g), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } x.classList.toggle('devine', k in g); if (k === 'tps' && !t.fait) dureeAuDoigt(x, () => (t.tps ? t : g), m => { minuter(m); vue = ''; montrer(t); agi(direMin(m)); }); return x; };
       gris(tp, 'tps'); gris(ou, 'ou'); gris(nr, 'nrj'); gris(im, 'imp');
       // dans la liste, on ne lit que ce qui l'a fait monter
-      dv.replaceChildren(...(t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), S.tps && g.tps && bout(Quand.direTemps(g), 'tps'), S.lieu && g.ou && bout(g.ou, 'ou'), S.nrj && g.nrj && bout(Quand.MOT_N[g.nrj], 'nrj')].filter(Boolean)));
+      dv.replaceChildren(...(t.tuto === 'ex' ? [Quand.direTemps(t), t.ou, Quand.MOT_N[t.nrj]].map(x => { const y = document.createElement('span'); y.textContent = x; return y; }) : t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), S.tps && g.tps && bout(Quand.direTemps(g), 'tps'), S.lieu && g.ou && bout(g.ou, 'ou'), S.nrj && g.nrj && bout(Quand.MOT_N[g.nrj], 'nrj')].filter(Boolean)));
       im.innerHTML = FORT; im.append('important'); im.setAttribute('aria-label', t.imp ? 'important' : g.imp ? 'important, supposé' : 'pas important');
       tp.innerHTML = HORLOGE; tp.append(Quand.direTemps(t) || Quand.direTemps(g) || 'durée'); tp.setAttribute('aria-pressed', !!t.tps); tp.setAttribute('aria-label', 'temps : ' + (Quand.direTemps(t) || 'non précisé'));
       nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || g.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!t.nrj); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || 0] || 'non précisée'));
@@ -109,9 +111,9 @@
     date();
     const g = dates ? 2 : Quand.groupe(t, now);
     const voir = () => { li.className = (!dates && !cherche && !t.fait && trop(t) ? 'cachee ' : '') + (t.fait ? 'fait' : !dates && doute(t) ? 'loin' : g === 1 ? 'proche' : g === 4 ? 'loin' : '') + (neuve ? ' neuve' : '') + (saut ? ' saut' : '') + (montrees(t) ? ' dep' : ''); b.setAttribute('aria-checked', !!t.fait); date(); };
-    li.insertAdjacentHTML('beforeend', VA + JETTE); glisser(li, { libre: () => (!ouverte || la()) && !tenue && (!choisies || choisies.has(t.le)), avec: () => choisies ? [...$('liste').children].filter(x => choisies.has(+x.dataset.le)) : [li], faire: () => choisies ? $('faites_').click() : b.onclick(), jeter: () => choisies ? $('jeter_').click() : supprimer(t) }); li.ouvrir = ouvrir; tenir(li, t); li.faire = () => b.onclick();
+    li.insertAdjacentHTML('beforeend', VA + JETTE); glisser(li, { libre: () => t.tuto !== 'ex' && (!ouverte || la()) && !tenue && (!choisies || choisies.has(t.le)), avec: () => choisies ? [...$('liste').children].filter(x => choisies.has(+x.dataset.le)) : [li], faire: () => choisies ? $('faites_').click() : b.onclick(), jeter: () => choisies ? $('jeter_').click() : supprimer(t) }); li.ouvrir = ouvrir; tenir(li, t); li.faire = () => b.onclick();
     b.onclick = () => {
-      if (ouverte) fermer();
+      if (t.tuto === 'ex') return; if (ouverte) fermer();
       if (t.fait) { t.fait = null; } else { t.fait = Date.now(); }
       li.isConnected ? voir() : montrer(); garder(); if (t.fait) partir(t, li); else if (jetee && jetee.t === t) oublier();
     };
@@ -123,6 +125,7 @@
       li.classList.add('ouverte'); li.classList.remove('neuve'); $('liste').classList.add('eteint'); jl.before(so); date(); etapes();
       if (avant) { const L = $('liste'), z = L.scrollTop; for (const x of L.children) if (x !== li) { const y = avant[x.dataset.le] - vraie(x); if (Math.abs(y) > .5) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], VITE); } li.animate([{ clipPath: 'inset(0 0 ' + Math.max(0, li.offsetHeight - h0) + 'px 0 round 22px)' }, { clipPath: 'inset(0 0 0 0 round 22px)' }], VITE); }
       amener(li, !calme); // ouverte en bas, elle remonte pour se voir entière
+      if (t.tuto) { ev.style.display = 'none'; guider('en gris, ce que l’appli suppose', 'touche un signe pour le changer'); } else if (Object.keys(supposer(t)).length) conseiller('gris');
     }
     function fini() { ajouter(); jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
 
@@ -185,6 +188,7 @@
     im.onclick = e => { e.stopPropagation(); t.imp = !(t.imp || supposer(t).imp); refuser(t, { imp: t.imp }); delete t.rang; garder(); date(); };
     // toucher le texte le corrige
     const corriger = () => {
+      if (t.tuto && (la() || t.tuto !== 'ouvrir')) return la() ? 0 : t.fait ? 0 : lecon(t, li);
       if (!la()) return ouvrir(); if (s.hasAttribute('contenteditable')) return;
       s.setAttribute('contenteditable', 'true'); s.autocapitalize = 'none'; s.setAttribute('role', 'textbox'); s.focus();
       const r = document.createRange(), y = getSelection(); r.selectNodeContents(s); r.collapse(false); y.removeAllRanges(); y.addRange(r);
@@ -231,10 +235,10 @@
   function dureeAuDoigt(el, de, vers, direct) {
     let attente, x0, y0, k0, k; el.classList.add('duree_');
     const montre_ = () => { const r = $('reglette'); r.firstChild.textContent = direMin(MIN_[k]); r.querySelector('i').style.transform = 'translateX(' + -k * PAS_ + 'px)'; };
-    const debut = p => { clearTimeout(attente); x0 = p.clientX; y0 = p.clientY; attente = setTimeout(() => {
+    const debut = p => { clearTimeout(attente); if (ouverte && !encours && !ouverte.li.contains(el)) return; x0 = p.clientX; y0 = p.clientY; attente = setTimeout(() => {
       if (!el.isConnected || tenue) return; const a = de(), m = a.min || NOMINAL[a.tps || 0] || 15; k0 = k = MIN_.reduce((b, v, i) => Math.abs(v - m) < Math.abs(MIN_[b] - m) ? i : b, 0); reglant = true; decompter(false); frisson();
       const r = $('reglette'), z = $('appli').getBoundingClientRect(), b = el.getBoundingClientRect(); if (!r.querySelector('u')) r.querySelector('i').append(...MIN_.map((v, i) => { const u = document.createElement('u'); u.style.left = i * PAS_ + 'px'; u.className = [15, 30, 60, 120, 240, 480].includes(v) ? 'cran_' : ''; return u; }));
-      const haut = b.top - z.top - 92; r.style.top = (haut > 8 ? haut : b.bottom - z.top + 22) + 'px'; r.hidden = false; montre_(); }, 320); };
+      const haut = b.top - z.top - 92; r.style.top = (haut > 8 ? haut : b.bottom - z.top + 22) + 'px'; r.hidden = false; montre_(); if (direct) direct(MIN_[k]); }, 320); };
     const suit = p => { if (!reglant) { if (Math.hypot(p.clientX - x0, p.clientY - y0) > 9) clearTimeout(attente); return; } const n = Math.max(0, Math.min(MIN_.length - 1, k0 + Math.round((p.clientX - x0) / PAS_))); if (n !== k) { k = n; montre_(); if (direct) direct(MIN_[k]); if (S.vibre) try { navigator.vibrate ? navigator.vibrate(6) : $('frisson').click(); } catch (_) {} } };
     const lache = (e, coupe) => { clearTimeout(attente); if (!reglant) return; muetD = Date.now() + 400; if (e.cancelable && e.type === 'touchend') e.preventDefault(); $('reglette').hidden = true; setTimeout(() => { reglant = false; }, 30); if (!coupe) vers(MIN_[k]); };
     el.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e.touches[0]); }, { passive: true }); el.addEventListener('touchmove', e => { if (reglant && e.cancelable) e.preventDefault(); suit(e.touches[0]); }, { passive: false });
@@ -264,8 +268,8 @@
       const vite = Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - t0) > .5, oui = Math.abs(dx) >= seuil() || vite && e.type !== 'touchcancel';
       const taire = c => { c.stopPropagation(); c.preventDefault(); }; li.addEventListener('click', taire, true); setTimeout(() => li.removeEventListener('click', taire, true), 60); // le geste n'est pas un toucher
       L.forEach(y => y.classList.add('rend'));
-      if (oui && dx < 0) { poser(-li.offsetWidth); L.forEach(y => { y.querySelectorAll(':scope > .geste')[1].style.opacity = 0; }); setTimeout(jeter, calme ? 0 : 230); return; }
-      poser(0); L.forEach(y => y.classList.remove('sur')); if (oui) { S.vus.gestes = 1; faire(); }
+      if (oui && dx < 0) { poser(-li.offsetWidth); L.forEach(y => { y.querySelectorAll(':scope > .geste')[1].style.opacity = 0; }); setTimeout(() => { jeter(); su('gauche'); }, calme ? 0 : 230); return; }
+      poser(0); L.forEach(y => y.classList.remove('sur')); if (oui) { S.vus.gestes = 1; faire(); } if (oui) su('droite');
     };
     li.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e, e.touches[0]); else etat = 0; }, { passive: true });
     li.addEventListener('touchmove', e => { if (suit(e.touches[0]) && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -276,9 +280,9 @@
   // ---------- déplacer ----------
   // Garder le doigt posé soulève la tâche ; elle se range où on la lâche, parmi celles du même moment. Entre les moments, ce sont les dates qui décident.
   let tenue = null;
-  const cleRang = (t, now) => trop(t) ? 'x' : Quand.groupe(t, now) + '.' + accord(t);
+  const cleRang = (t, now) => trop(t) ? 'x' : leGroupe(t, now) + '.' + accord(t);
   // les quatre moments de la liste, écrits au-dessus de chaque groupe. On touche le titre, il se replie ; on retouche, il se déplie.
-  const GROUPES = ['', 'maintenant', 'bientôt', 'sans date', 'pas encore'], joursPlies = new Set();
+  const GROUPES = ['pour commencer', 'maintenant', 'bientôt', 'sans date', 'pas encore'], joursPlies = new Set();
   const plie = k => k[0] === 'j' ? joursPlies.has(k) : !!(S.plis && S.plis[k]);
   function plierGroupe(k, oui = !plie(k)) { if (k[0] === 'j') joursPlies[oui ? 'add' : 'delete'](k); else { S.plis = { ...S.plis, [k]: oui ? 1 : 0 }; garder(); } }
   function ranger_(l, now) {
@@ -296,7 +300,7 @@
   function tenir(li, t) {
     let attente, x0, y0;
     const debut = (e, p) => {
-      clearTimeout(attente); if (ouverte || cherche || t.fait || e.target.closest('.son, .dv .duree_') && !choisies) return; x0 = p.clientX; y0 = p.clientY;
+      clearTimeout(attente); if (ouverte || cherche || t.fait || t.tuto === 'ex' || e.target.closest('.son, .dv .duree_') && !choisies) return; x0 = p.clientX; y0 = p.clientY;
       attente = setTimeout(() => {
         if (!li.isConnected || ouverte || tenue) return; const now = new Date(), k = cleRang(t, now), autour = dates ? [...$('liste').children].filter(x => !x.classList.contains('part')) : [...$('liste').children].filter(x => { const y = S.taches.find(z => z.le == x.dataset.le); return y && !y.fait && cleRang(y, now) === k; });
         frisson(); tenue = { li, t, autour, y0, i: autour.indexOf(li), vers: autour.indexOf(li), h: li.offsetHeight, haut: autour.map(x => x.offsetTop), bas: autour.map(x => x.offsetTop + x.offsetHeight), sy: $('liste').scrollTop, bouge: false, loin: 0, neuve: !(choisies && choisies.has(t.le)) };
@@ -316,10 +320,10 @@
       clearTimeout(attente); if (!tenue || tenue.li !== li) return; const T = tenue; tenue = null; sourd = Date.now() + 350; if (e.cancelable && e.type === 'touchend') e.preventDefault();
       if (!T.bouge) return; lachee = { ou: places(), le: t.le }; // elle se pose de là où elle est, elle ne refait pas le chemin
       li.classList.remove('tenue'); $('liste').classList.remove('bouge'); T.autour.forEach(x => { x.style.transform = ''; }); S.vus.tenir = 1;
-      if (T.vers !== T.i && dates) { const l = T.autour.slice(); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); return auJourDe(t, l); }
+      if (T.vers !== T.i && dates) { const l = T.autour.slice(); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); su('deplacer'); return auJourDe(t, l); }
       if (T.vers !== T.i) { const l = T.autour.map(x => S.taches.find(z => z.le == x.dataset.le)); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); l.forEach((x, k) => { x.rang = k; }); garder(); }
-      else if (T.loin > 30 && !dates) annoncer('sa date décide de sa place');
-      vue = ''; montrer();
+      else if (T.loin > 30 && !dates && !t.tuto) annoncer('sa date décide de sa place');
+      vue = ''; montrer(); su('deplacer');
     };
     li.addEventListener('touchstart', e => { if (e.touches.length > 1) return clearTimeout(attente); debut(e, e.touches[0]); }, { passive: true });
     li.addEventListener('touchmove', e => { if (tenue && e.cancelable) e.preventDefault(); suit(e.touches[0]); }, { passive: false });
@@ -346,7 +350,7 @@
   function marquer() { for (const x of $('liste').children) x.classList.toggle('choisie', !!choisies && choisies.has(+x.dataset.le)); $('appli').classList.toggle('plusieurs', !!choisies); }
   function choisir(t) {
     if (!choisies) { taire(); if (jetee) oublier(); choisies = new Set(); dAvant = derniere && derniere.le; }
-    choisies.has(t.le) ? choisies.delete(t.le) : choisies.add(t.le); if (!choisies.size) return delaisser(); derniere = lesChoisies()[0] || null; marquer(); pret();
+    choisies.has(t.le) ? choisies.delete(t.le) : choisies.add(t.le); if (!choisies.size) return delaisser(); derniere = lesChoisies()[0] || null; marquer(); pret(); if (choisies.size > 1) su('choisir');
   }
   function delaisser() { if (!choisies) return; choisies = null; derniere = S.taches.find(t => t.le === dAvant) || null; marquer(); pret(); }
   function surToutes(quoi, f, fin) {
@@ -421,7 +425,7 @@
   $('voile').onclick = e => { e.stopPropagation(); plier(roule && roule.touche); };
   // rayée une seconde, puis elle s'efface et les autres remontent
   function partir(t, li) {
-    agi('fait');
+    if (!t.tuto) agi('fait');
     setTimeout(() => { if (t.fait && li.isConnected) li.classList.add('part'); }, calme ? 800 : 620);
     ranger();
   }
@@ -435,7 +439,7 @@
   let jetee = null, oubli;
   // ---------- revenir en arrière ----------
   // Une seule flèche, dans la bulle, sous les ronds. Tout ce qui change la liste se défait, une chose après l'autre, quel que soit l'endroit où on l'a fait.
-  const PASSAGER = new Set(['sonne', 'cran', 'main', 'vif', 'depuis', 'encore', 'eu', 'fixe', 'dit']), etat = () => ({ c: JSON.stringify(S.taches, (k, v) => PASSAGER.has(k) ? undefined : v), j: JSON.stringify(S.taches), a: JSON.stringify(S.appris) });
+  const PASSAGER = new Set(['sonne', 'cran', 'main', 'vif', 'depuis', 'encore', 'eu', 'fixe', 'dit']), etat = () => ({ c: JSON.stringify(miennes_(), (k, v) => PASSAGER.has(k) ? undefined : v), j: JSON.stringify(S.taches), a: JSON.stringify(S.appris) });
   let pile = [], avenir = [], dernier = null, vive; // avenir : ce qu'on a défait, tant qu'on n'a rien fait d'autre
   function retenir() {
     if (!dernier) return; const e = etat(), n = Date.now(); if (e.c !== dernier.c) { avenir = []; const p = pile[pile.length - 1]; if (p && !p.quoi && n - p.quand < 400) p.quand = n; else { pile.push({ j: dernier.j, a: dernier.a, quand: n }); if (pile.length > 50) pile.shift(); } eclairer(); }
@@ -447,12 +451,12 @@
   function agi(quoi, phrase) { const p = pile[pile.length - 1]; if (p && Date.now() - p.quand < 900) { p.quoi = quoi; p.phrase = phrase; } $('retour').setAttribute('aria-label', 'annuler : ' + quoi); annoncer(quoi, 2600); }
   function aller(p, vers, dit) {
     const la = ouverte && ouverte.t.le; if (ouverte) fermer(); if (jetee) oublier(); if (!p()) return; const x = p(true); vers.push({ ...x, j: dernier.j, a: dernier.a, quand: Date.now() });
-    S.taches = JSON.parse(x.j); S.appris = JSON.parse(x.a); choisi_.clear(); dernier = etat(); derniere = null; if (choisies) { choisies = new Set([...choisies].filter(x => S.taches.some(t => t.le === x && !t.fait))); if (!choisies.size) delaisser(); else derniere = lesChoisies()[0]; }
+    S.taches = [...S.taches.filter(t => t.tuto), ...JSON.parse(x.j).filter(t => !t.tuto)]; S.appris = JSON.parse(x.a); choisi_.clear(); dernier = etat(); derniere = null; if (choisies) { choisies = new Set([...choisies].filter(x => S.taches.some(t => t.le === x && !t.fait))); if (!choisies.size) delaisser(); else derniere = lesChoisies()[0]; }
     if (vers === avenir) { if (x.phrase && !mot.value.trim() && Date.now() - x.quand < 2e4) mot.value = S.brouillon = x.phrase; } else if (x.phrase && mot.value.trim() === x.phrase) mot.value = S.brouillon = '';
     garder(); vue = ''; montrer(); pret(); clearTimeout(vive); $('retour').classList.remove('vif'); fleche(); frisson(); annoncer(dit + (x.quoi ? ' : ' + x.quoi : ''), 2200);
     if (la) { const li = [...$('liste').children].find(x => x.dataset.le == la); if (li && li.ouvrir) li.ouvrir(); }
   }
-  const revenir = () => aller(oter => oter ? pile.pop() : pile.length, avenir, 'annulé'), refaire = () => aller(oter => oter ? avenir.pop() : avenir.length, pile, 'refait');
+  const revenir = () => su('fleche') || aller(oter => oter ? pile.pop() : pile.length, avenir, 'annulé'), refaire = () => aller(oter => oter ? avenir.pop() : avenir.length, pile, 'refait');
   // toucher : en arrière. Maintenir : en avant. Le doigt resté posé, elle se retourne et continue, une chose à la fois.
   { const b = $('retour'); let tient, fait = 0;
     const lache = () => { clearTimeout(tient); setTimeout(() => b.classList.remove('avant'), 200); }, encore = () => { if (!avenir.length) { if (!fait || Date.now() - fait > 2000) annoncer('rien à refaire', 1600); fait = Date.now(); return; } fait = Date.now(); b.classList.add('avant'); refaire(); tient = setTimeout(encore, 800); };
@@ -461,12 +465,12 @@
   function supprimer(t) {
     if (!S.taches.includes(t)) return; if (ouverte && ouverte.t === t) fermer();
     const place = S.taches.indexOf(t); S.taches = S.taches.filter(x => x !== t); if (derniere === t) derniere = null; S.vus.gestes = 1; garder(); vue = ''; montrer();
-    agi('supprimé');
+    if (t.tuto) return; agi('supprimé'); conseiller('fleche');
   }
   function oublier() { clearTimeout(oubli); jetee = null; $('annuler').hidden = true; }
   $('annuler').onmousedown = e => e.preventDefault(); // le clavier reste, et le mot ne bouge pas sous le doigt
   $('annuler').onclick = e => { e.stopPropagation(); if (!jetee) return; const { t, retour } = jetee; oublier(); retour(); garder(); vue = ''; montrer(t); };
-  function fermer() { if (!ouverte) return; const o = ouverte; ouverte = null; o.fini(); if (S.taches.includes(o.t) && !o.t.fait && trop(o.t) && !depli) { eteindre(); garder(); } $('liste').classList.remove('eteint'); vue = ''; montrer(); if (!calme) { const x = [...$('liste').children].find(y => y.dataset.le == o.t.le); if (x) x.animate([{ background: '#161616' }, { background: '#16161600' }], VITE); } }
+  function fermer() { if (!ouverte) return; const o = ouverte; ouverte = null; o.fini(); guider(); if (derniere && derniere.tuto) derniere = null; if (o.t.tuto) setTimeout(() => su('ouvrir'), 60); else su('ouvrir'); if (S.taches.includes(o.t) && !o.t.fait && trop(o.t) && !depli) { eteindre(); garder(); } $('liste').classList.remove('eteint'); vue = ''; montrer(); if (!calme) { const x = [...$('liste').children].find(y => y.dataset.le == o.t.le); if (x) x.animate([{ background: '#161616' }, { background: '#16161600' }], VITE); } }
   // Toucher ou faire défiler la liste, c'est qu'on n'écrit plus : le clavier se ferme, ce qui est écrit reste dans la bulle.
   const range = () => { const x = document.activeElement; if (x && x !== document.body && /^(?:text|)$/.test(x.type || '')) x.blur(); };
   { let y0 = null; const dehors = e => document.activeElement === mot && !e.target.closest('#bulle, #annuler' + (encours ? ', #dessus' : ''));
@@ -499,16 +503,16 @@
     poser('date', '', t ? 'le jour' : 'les jours prévus'); $('date').classList.toggle('choisi', t && !!x.q); $('date').setAttribute('aria-label', t ? x.q ? 'le jour : ' + Quand.direJour(x, new Date()) : 'choisir un jour' : dates ? 'revenir à la liste' : 'les jours prévus');
     poser('fort', t && (x.imp || g.imp) ? 'important' : '', 'important', 'imp' in g); $('fort').classList.toggle('tenu', t && 'imp' in choix);
     // en attente, s'il y a de quoi filtrer ; en veille sinon
-    const pret_ = { temps: false, lieu: false, energie: false }; if (!t) for (const y of S.taches) { if (y.fait) continue; const h = supposer(y); pret_.temps ||= !!(y.tps || h.tps); pret_.lieu ||= !!(y.ou || h.ou); pret_.energie ||= !!(y.nrj || h.nrj); }
+    const pret_ = { temps: false, lieu: false, energie: false }; if (!t) for (const y of vues_()) { if (y.fait) continue; const h = supposer(y); pret_.temps ||= !!(y.tps || h.tps); pret_.lieu ||= !!(y.ou || h.ou); pret_.energie ||= !!(y.nrj || h.nrj); }
     for (const k in pret_) $(k).classList.toggle('pret', pret_[k]);
     // filtrée : en haut ce qui manque, en bas le signe allumé dit pourquoi. La croix remet tout.
-    const f = !dates && !cherche && (S.tps || S.lieu || S.nrj), n = f ? S.taches.filter(t => !t.fait && trop(t)).length : 0; $('averti').hidden = !n; if (choisies) $('compte_').firstChild.textContent = combien(choisies.size); if (!n) depli = false; const dn = $('deplier'); dn.firstChild.textContent = n + (n > 1 ? ' tâches cachées' : ' tâche cachée'); dn.setAttribute('aria-expanded', depli);
+    const f = !dates && !cherche && (S.tps || S.lieu || S.nrj), n = f ? vues_().filter(t => !t.fait && trop(t)).length : 0; $('averti').hidden = !n; if (choisies) $('compte_').firstChild.textContent = combien(choisies.size); if (!n) depli = false; const dn = $('deplier'); dn.firstChild.textContent = n + (n > 1 ? ' tâches cachées' : ' tâche cachée'); dn.setAttribute('aria-expanded', depli);
   }
   // cachées par le filtre : on touche la ligne, elles se déplient juste dessous, en gris ; on retouche, elles se replient. La croix enlève le filtre.
-  let depli = false; const filtrees = () => S.taches.filter(t => !t.fait && trop(t));
+  let depli = false; const filtrees = () => vues_().filter(t => !t.fait && trop(t));
   $('deplier').onclick = e => { e.stopPropagation(); if (ouverte) fermer(); depli = !depli; vue = ''; montrer(); $('liste').scrollTop = 0; };
   $('compte_').onclick = e => { e.stopPropagation(); delaisser(); };
-  $('enlever').onclick = e => { e.stopPropagation(); clearTimeout(souffle); dire('', ''); $('lu').classList.remove('souffle'); eteindre(); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; };
+  $('enlever').onclick = e => { e.stopPropagation(); clearTimeout(souffle); dire('', ''); $('lu').classList.remove('souffle'); eteindre(); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; if (tri) trie('croix'); };
   let vue = '';
   // Chercher : la bulle devient la recherche. Elle regarde partout, aussi dans les listes, les autres lieux et ce qui a été fait aujourd'hui.
   let cherche = false, garde = '';
@@ -525,11 +529,11 @@
   let dates = false;
   const datees = () => S.taches.filter(t => t.q && !partie(t) && !(t.q.des && t.q.du <= Quand.iso(Quand.auj(new Date()))));
   function voirDates(oui) {
-    if (oui === dates) return; fermer(); if (oui && cherche) chercher(false); dates = oui; mot.blur(); if (oui) { eteindre(); garder(); } vue = ''; montrer(); $('liste').scrollTop = 0;
+    if (oui === dates) return; su('dates'); fermer(); if (oui && cherche) chercher(false); dates = oui; mot.blur(); if (oui) { eteindre(); garder(); } vue = ''; montrer(); $('liste').scrollTop = 0;
   }
   $('dates').onclick = e => { e.stopPropagation(); if (ouverte) return fermer(); voirDates(!dates); };
   function signes() {
-    if (dates && !datees().length) dates = false; $('loupe').hidden = !cherche && !S.taches.length; $('appli').classList.toggle('dates', dates);
+    if (dates && !datees().length) dates = false; $('loupe').hidden = !cherche && !miennes_().length; $('appli').classList.toggle('dates', dates);
     $('dates').hidden = !dates && !datees().length; $('dates').classList.toggle('choisi', dates); $('dates').setAttribute('aria-label', dates ? 'revenir à la liste' : 'les jours prévus');
   }
   // Tout bouge à la même vitesse, et part de l'endroit où l'œil l'a laissé : là où le doigt a lâché la tâche, ou au milieu d'un mouvement interrompu.
@@ -545,7 +549,7 @@
   }
   let lachee = null; // { ou, le } : ce que le doigt vient de poser
   function montrer(neuve) {
-    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? dansLeJour(Quand.trier(datees(), now).map(t => [Quand.rangee(t.q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99') ).map(x => x[1]), now) : q ? Quand.trier(S.taches.filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(S.taches.filter(t => ici(t) && !partie(t)), now).map((t, i) => [Quand.groupe(t, now), accord(t), i, t]).sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[2] - b[2]).map(x => x[3]), now); if (depli && !dates && !cherche) l.unshift(...Quand.trier(filtrees(), now)); const g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(t.q, now)) : q ? !!t.fait : trop(t) ? 'x' : Quand.groupe(t, now)); if (tenue) return;
+    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? dansLeJour(Quand.trier(datees(), now).map(t => [Quand.rangee(t.q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99') ).map(x => x[1]), now) : q ? Quand.trier(miennes_().filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(vues_().filter(t => ici(t) && !partie(t)), now).map((t, i) => [leGroupe(t, now), accord(t), i, t]).sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[2] - b[2]).map(x => x[3]), now); if (depli && !dates && !cherche) l.unshift(...Quand.trier(filtrees(), now)); const g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(t.q, now)) : q ? !!t.fait : trop(t) ? 'x' : leGroupe(t, now)); if (tenue) return;
     const cle = i => dates ? 'j' + g[i] : 'g' + g[i], titre = i => (dates || !q && !cherche && g[i] !== 'x') && (!i || g[i] !== g[i - 1]); if (neuve) { const i = l.indexOf(neuve); if (i >= 0 && !cherche && plie(cle(i))) plierGroupe(cle(i), false); }
     const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, t.tps, t.ou, t.nrj, t.non, restes(t), montrees(t), dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
     if (v === vue || ouverte) return; vue = v;
@@ -553,8 +557,8 @@
     let la; $('liste').replaceChildren(...l.flatMap((t, i) => {
       const k = cle(i), ferme = !cherche && g[i] !== 'x' && plie(k), out = []; if (titre(i)) {
         const y = document.createElement('li'), b = document.createElement('button'), n = document.createElement('em'); y.className = 'jourtitre'; y.dataset.le = k; if (dates) { y.dataset.j = t.q.du || t.q.j; if (t.q.du) y.dataset.du = 1; }
-        b.type = 'button'; b.textContent = dates ? Quand.rangee(t.q, now).nom : GROUPES[g[i]]; n.textContent = ferme ? g.filter(x => x === g[i]).length : ''; b.append(n); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>'); b.setAttribute('aria-expanded', !ferme);
-        b.onclick = e => { e.stopPropagation(); plierGroupe(k); vue = ''; montrer(); }; y.append(b); out.push(y); }
+        b.type = 'button'; b.textContent = dates ? Quand.rangee(t.q, now).nom : tri ? 'exemples' : GROUPES[g[i]]; n.textContent = ferme ? g.filter(x => x === g[i]).length : ''; b.append(n); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>'); b.setAttribute('aria-expanded', !ferme);
+        b.onclick = e => { e.stopPropagation(); plierGroupe(k); vue = ''; montrer(); su('plier'); }; y.append(b); if (k === 'g0') { const p = document.createElement('button'); p.type = 'button'; p.className = 'passer'; p.textContent = 'passer'; p.onclick = e => { e.stopPropagation(); fermer(); assez(); if (tri) { tri = null; eteindre(); } S.taches = miennes_(); garder(); vue = ''; montrer(); }; y.append(p); } out.push(y); }
       if (ferme) return out; const x = ligne(t, now, t === neuve, !dates && i && g[i] !== g[i - 1] && !titre(i)); if (t === neuve) la = x; out.push(x); return out; })); vide(l.length);
     // chaque tâche glisse de son ancienne place à la nouvelle : on voit où elle part
     rejoindre_(ou, pose_ && pose_.le, la);
@@ -586,7 +590,7 @@
   const heureDe = al => al && rappelCourt(new Date(al.j + 'T' + al.h), new Date());
   function pret() {
     $('retour').classList.toggle('cache', !!mot.value.trim() || cherche);
-    if (cherche) { const q = mot.value.trim(), n = q ? S.taches.filter(t => trouve(t, q)).length : 0; $('gris').classList.remove('vu'); encours = null; $('dessus').classList.remove('ecrit'); $('ok').classList.remove('vu'); $('micro').classList.remove('cache'); dire('', q ? n ? n + (n > 1 ? ' trouvées' : ' trouvée') : 'rien trouvé' : ''); return; }
+    if (cherche) { const q = mot.value.trim(), n = q ? miennes_().filter(t => trouve(t, q)).length : 0; $('gris').classList.remove('vu'); encours = null; $('dessus').classList.remove('ecrit'); $('ok').classList.remove('vu'); $('micro').classList.remove('cache'); dire('', q ? n ? n + (n > 1 ? ' trouvées' : ' trouvée') : 'rien trouvé' : ''); return; }
     const now = new Date(), v = mot.value.trim(), r_ = v && derniere ? repond(v, derniere, now) : null, plein = v && !r_ ? viser(v) || rejoint(v) : null, lus = v && !r_ && !plein ? Quand.couper(v, now) : [], lu_ = lus.length === 1 ? lus[0] : lus.length ? commun(lus) : v && !plein ? Quand.lire(v, now) : {}; let lu = lu_, r = r_;
     $('dessus').classList.toggle('ecrit', !!v || !!choisies); $('ok').classList.toggle('vu', !!v && !ecoute); $('micro').classList.toggle('cache', !!v && !ecoute);
     $('gris').classList.remove('vu'); if (!v) { choix = {}; disait = {}; }
@@ -631,10 +635,92 @@
   let montre = 0; // le numéro de la démonstration en cours, 0 s'il n'y en a pas
   const attendre = ms => new Promise(r => setTimeout(r, ms));
   function taire() { if (!montre) return; montre = 0; guider(); $('bulle').classList.remove('montre'); $('dessus').classList.remove('montre-aussi'); $('gris').lastChild.textContent = ''; $('gris').scrollLeft = 0; $('gris').classList.remove('vu'); encours = null; moment(); dire('', ''); }
-  async function arriver(revoir) {
-    if (montre || !$('apporter').hidden || !revoir && (S.vus.arrivee || S.taches.length) || mot.value || document.activeElement === mot) return;
-    if (!revoir && !S.vus.installer && Ecran.propose()) return installer();
-    if (!revoir && !S.vus.liste) return apporter(); // on y revient tant qu'on n'a pas répondu : le temps d'aller faire sa capture, le téléphone a pu refermer l'appli
+  // Pas de film à l'ouverture : la liste s'explique elle-même. Chaque ligne dit un geste, on le fait, elle s'en va. « passer » les enlève toutes.
+  const LECONS = [['noter', 'écris ou dis : appeler maman demain à 18 h'], ['droite', 'glisse-moi à droite : fait'], ['gauche', 'glisse-moi à gauche : supprimé'], ['ouvrir', 'touche-moi : jour, rappel, durée, lieu…'], ['deplacer', 'maintiens-moi pour me déplacer'], ['trier', 'touche-moi : ce que tu peux faire maintenant']];
+  function apprendre_() {
+    const n = Date.now(); S.taches = [...LECONS.map(([k, m], i) => ({ mot: m, dit: m, q: null, r: null, le: n - 1000 + i, depuis: n, fait: null, rang: i, tuto: k })), ...miennes_()]; S.vus.tuto = 1; S.vus.arrivee = 1; if (S.plis) delete S.plis.g0;
+    tri = null; dates = false; eteindre(); garder(); vue = ''; montrer(); $('liste').scrollTop = 0;
+  }
+  function arriver() {
+    if (montre || !$('apporter').hidden || S.vus.arrivee || S.taches.length || mot.value || document.activeElement === mot) return;
+    if (!S.vus.installer && Ecran.propose()) return installer();
+    if (!S.vus.liste) return apporter(); // on y revient tant qu'on n'a pas répondu : le temps d'aller faire sa capture, le téléphone a pu refermer l'appli
+    if (!S.vus.tuto) apprendre_();
+  }
+  // un geste fait, n'importe où : sa ligne s'en va, et on n'en reparlera plus
+  function su(k) {
+    if (!(S.vus.su ??= {})[k]) { S.vus.su[k] = 1; garder(); }
+    const t = S.taches.find(x => x.tuto === k && !x.fait), reste_ = S.taches.some(x => x.tuto); if (!t) { if (reste_ && S.taches.every(x => !x.tuto || x.fait)) finir_(); return; }
+    t.fait = Date.now(); garder(); if (!ouverte) { vue = ''; montrer(); } ranger(); if (S.taches.every(x => !x.tuto || x.fait)) finir_();
+  }
+  const finir_ = () => { clearTimeout(fin_); fin_ = setTimeout(() => { S.taches = S.taches.filter(t => !t.tuto || !t.fait); garder(); vue = ''; montrer(); if (!S.taches.some(t => t.tuto)) annoncer('à toi'); }, 2200); };
+  let fin_, lecon_;
+  // toucher une ligne du tutoriel montre le geste au lieu de l'ouvrir
+  function lecon(t, li) {
+    const k = t.tuto; clearTimeout(lecon_); if (k === 'noter') return demontrer(); if (k === 'droite' || k === 'gauche') return bouger(li, k);
+    if (k === 'deplacer') return dureeGuide('garde le doigt posé dessus', 'puis monte ou descends'); if (k === 'trier') trierAvec();
+  }
+  // ---------- le tri, la dernière leçon ----------
+  // Six tâches d'exemple, avec leur durée, leur lieu et leur énergie écrits dessous : on touche un signe, et on voit lesquelles restent. Elles s'en vont à la fin.
+  const EX = [['répondre à un mail', 5, 'travail', 1], ['arroser les plantes', 10, 'maison', 1], ['poster une lettre', 15, 'dehors', 1], ['ranger le placard', 45, 'maison', 2], ['préparer la réunion', 60, 'travail', 3], ['courir', 60, 'dehors', 3]];
+  const ICI_ = { maison: 'à la maison', travail: 'au travail', dehors: 'dehors' };
+  function trierAvec() {
+    const n = Date.now(); tri = { su: {} }; eteindre(); S.taches = [...EX.map(([m, min, ou, nrj], i) => ({ mot: m, dit: m, q: null, r: null, le: n - 2000 + i, depuis: n, fait: null, rang: i, tuto: 'ex', tps: classeDe(min), min, ou, nrj })), ...S.taches.filter(t => t.tuto !== 'ex')];
+    garder(); vue = ''; montrer(); $('liste').scrollTop = 0; suite_(700);
+  }
+  const montre_ = (a, b, signe) => { assez(); guider(a, b); if (signe) $(signe).classList.add('respire'); };
+  function suite_(ms) { clearTimeout(lecon_); lecon_ = setTimeout(() => { if (!tri) return; const k = ['temps', 'lieu', 'energie'].find(k => !tri.su[k]); if (!k) return finirTri();
+    montre_(...{ temps: ['tu as peu de temps ?', 'maintiens l’horloge et glisse le doigt'], lieu: ['tu es où ?', 'touche le lieu : maison, travail, dehors'], energie: ['tu es fatigué ?', 'touche l’éclair : énergie basse'] }[k], k); }, ms); }
+  // ce qu'il vient de toucher, et ce que ça a donné
+  function trie(k) {
+    if (k === 'croix') return suite_(500); tri.su[k] = 1; const fini = ['temps', 'lieu', 'energie'].every(x => tri.su[x]), rien = !(S.tps || S.lieu || S.nrj), cache = !$('averti').hidden;
+    if (rien) { assez(); return suite_(900); }
+    const l = [S.tps && (S.min ? 'ce qui tient en ' + direMin(S.min) : ['', 'ce qui est court', 'ce qui est moyen', 'ce qui est long'][S.tps]), S.lieu && 'ce qui se fait ' + ICI_[S.lieu], S.nrj && 'énergie ' + Quand.MOT_N[S.nrj]].filter(Boolean);
+    if (fini) montre_(l.length > 1 ? 'tout se cumule' : 'il reste ' + l[0], 'touche la croix en haut : tout revient', cache ? 'enlever' : '');
+    else if (k === 'temps') montre_('il reste ' + l[0], 'touche la croix en haut : tout revient', cache ? 'enlever' : '');
+    else montre_('il reste ' + l.join(', '), 'touche encore pour changer');
+    if (!cache) suite_(3600); else if (k !== 'temps' && !fini) suite_(3200);
+  }
+  function finirTri(tot) {
+    if (!tri) return; tri = null; assez(); eteindre(); S.taches = S.taches.filter(t => t.tuto !== 'ex'); garder(); vue = ''; if (!tot) su('trier'); montrer();
+  }
+  function dureeGuide(a, b, signe, ms = 6500) { guider(a, b); clearTimeout(lecon_); if (signe) $(signe).classList.add('respire'); lecon_ = setTimeout(assez, ms); }
+  function assez() { clearTimeout(lecon_); guider(); for (const x of document.querySelectorAll('.respire')) x.classList.remove('respire'); }
+  // la ligne bouge un peu d'elle-même, comme sous un doigt
+  async function bouger(li, k) {
+    const d = k === 'droite', signe = [...li.querySelectorAll(':scope > .geste')][d ? 0 : 1]; if (!signe) return; dureeGuide(d ? 'glisse vers la droite' : 'glisse vers la gauche', d ? 'c’est fait, elle s’en va' : 'elle est supprimée', '', 3200);
+    li.classList.add('rend'); li.style.setProperty('--x', (d ? 72 : -72) + 'px'); signe.style.transition = 'opacity .3s'; signe.style.opacity = 1; await attendre(1400); if (pose) return; li.style.setProperty('--x', '0px'); signe.style.opacity = 0; await attendre(400); signe.style.transition = '';
+  }
+
+  // ---------- au bon moment ----------
+  // Ce qu'on n'a pas encore fait, dit une seule fois, quand ça peut servir. Jamais pendant le tutoriel, jamais deux dans la même heure.
+  const CONSEILS = [
+    ['dire', () => miennes_().length > 2, 'tu peux tout dire d’un coup', '« demain 18 h », « une heure », « à la maison »'],
+    ['droite', () => miennes_().some(t => !t.fait)],
+    ['horloge', () => miennes_().filter(t => !t.fait && (t.tps || supposer(t).tps)).length > 4, 'peu de temps devant toi ?', 'maintiens l’horloge et glisse le doigt', 'temps'],
+    ['lieu', () => miennes_().filter(t => !t.fait && (t.ou || supposer(t).ou)).length > 3, 'tu es où ?', 'touche le lieu : la liste s’y adapte', 'lieu'],
+    ['energie', () => miennes_().filter(t => !t.fait && (t.nrj || supposer(t).nrj)).length > 6, 'fatigué ?', 'touche l’éclair : énergie basse', 'energie'],
+    ['deplacer', () => { const n = new Date(), c = {}; for (const t of miennes_()) if (!t.fait) { const k = leGroupe(t, n); c[k] = (c[k] || 0) + 1; } return Object.values(c).some(x => x > 3); }, 'l’ordre ne te va pas ?', 'maintiens une tâche, puis déplace-la'],
+    ['dates', () => datees().length > 2, 'ce qui a un jour, dans l’ordre', 'touche le calendrier, en haut à gauche', 'dates'],
+    ['plier', () => $('liste').scrollHeight > $('liste').clientHeight + 40 && $('liste').querySelectorAll('.jourtitre').length > 1, 'la liste est longue ?', 'touche un titre pour replier son groupe'],
+    ['choisir', () => miennes_().filter(t => !t.fait).length > 6, 'plusieurs d’un coup ?', 'maintiens une tâche, puis touche les autres']];
+  const TOUT_DE_SUITE = { fleche: ['supprimée par erreur ?', 'la flèche, à gauche de la bulle, la remet', 'retour'], gris: ['en gris, ce que l’appli suppose', 'touche un signe pour le changer'] };
+  const dejaSu = k => (S.vus.su || {})[k] || (S.vus.dits || {})[k] || k === 'deplacer' && S.vus.tenir || k === 'droite' && S.vus.gestes;
+  let quand_c;
+  function conseiller(k) { if (dejaSu(k) || S.taches.some(t => t.tuto)) return; (S.vus.dits ??= {})[k] = 1; garder(); const [a, b, x] = TOUT_DE_SUITE[k]; setTimeout(() => { if (k === 'gris' ? ouverte : !ouverte) dureeGuide(a, b, x, 7000); }, 500); }
+  function bientot() { clearTimeout(quand_c); quand_c = setTimeout(suggerer, 5000); }
+  function suggerer() {
+    if (S.taches.some(t => t.tuto) || Date.now() - (S.vus.conseil || 0) < 36e5) return; const c = CONSEILS.find(([k, si]) => !dejaSu(k) && si()); if (!c) return;
+    if (ouverte || cherche || dates || choisies || montre || pose || tenue || reglant || ecoute || mot.value.trim() || document.activeElement === mot || document.hidden || S.tps || S.lieu || S.nrj || $('guide').classList.contains('vu') || !['mesure', 'fiche', 'cadran', 'apporter', 'installer', 'alerte'].every(x => $(x).hidden)) return bientot();
+    const [k, , a, b, x] = c; (S.vus.dits ??= {})[k] = 1; S.vus.conseil = Date.now(); garder(); clearTimeout(quand_c);
+    if (k !== 'droite') return dureeGuide(a, b, x); const li = $('liste').querySelector('li:not(.fait, .jourtitre)'); if (li) bouger(li, 'droite').then(() => { if (li.isConnected && !pose && !ouverte) bouger(li, 'gauche'); });
+  }
+  // un toucher, et l'explication s'efface
+  document.addEventListener('touchstart', e => { if (!montre && !tri && $('guide').classList.contains('vu') && !(ouverte && ouverte.li.contains(e.target))) setTimeout(() => { if (!ouverte && !reglant) assez(); }, 900); }, { passive: true, capture: true });
+
+  // la démonstration : la bulle écrit quatre phrases qu'on pourrait dire, et l'appli montre ce qu'elle en comprend
+  async function demontrer() {
+    if (montre) return; if (mot.value) { mot.value = S.brouillon = ''; pret(); } const revoir = true;
     const moi = montre = Date.now(), g = $('gris').lastChild, la = () => montre === moi && !document.hidden; await attendre(700); if (!la()) return montre === moi && taire();
     $('gris').firstChild.textContent = ''; $('bulle').classList.add('montre'); $('dessus').classList.add('montre-aussi');
     for (let tour = 0; tour < (revoir ? 1 : 2); tour++) for (const [x, haut_, bas_] of EXEMPLES) {
@@ -702,24 +788,12 @@
   }
   function recevoir(s) { const t = Dehors.recu(s); if (!t) return false; taire(); accueillir([t], 'reçu'); return true; }
 
-  // 3. Les deux gestes : la première tâche glisse un peu d'elle-même, à droite puis à gauche
-  let geste;
-  function montrerGestes() {
-    clearTimeout(geste); if (S.vus.gestes || !S.taches.length) return;
-    geste = setTimeout(async () => {
-      const li = $('liste').querySelector('li:not(.fait, .jourtitre)'); if (!li || dates || ouverte || mot.value.trim() || pose || document.hidden || !$('mesure').hidden) return montrerGestes();
-      const signe = [...li.querySelectorAll(':scope > .geste')]; const va = async (x, k, dit) => { li.classList.add('rend'); li.style.setProperty('--x', x + 'px'); signe[k].style.transition = 'opacity .3s'; signe[k].style.opacity = 1; $('lu').classList.add('souffle'); dire('', dit); await attendre(1500); if (pose) return; li.style.setProperty('--x', '0px'); signe[k].style.opacity = 0; await attendre(520); };
-      S.vus.gestes = 1; garder(); clearTimeout(souffle);
-      await va(58, 0, 'glisser à droite : fait'); if (li.isConnected && !ouverte && !mot.value.trim()) await va(-58, 1, 'glisser à gauche : supprimer');
-      signe.forEach(s => { s.style.transition = ''; }); if (!mot.value.trim()) dire('', ''); $('lu').classList.remove('souffle');
-    }, 5200);
-  }
 
   mot.value = S.brouillon || ''; pret();
   mot.addEventListener('paste', e => { if (cherche) return; const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do here"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l, '', Dehors.savoir(x)); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean), tete = l.length > 1 && /:$/.test(l[0]), nues = tete ? l.slice(1) : l;
     if (!nues.every(y => { const c = Quand.courses(y, new Date()); return c && c.items.length === 1 && !c.titre; }) && !(tete && !/\n\s*\n/.test(x.trim()) && !Quand.verbe(nues[0]))) { mot.value = S.brouillon = ''; pret(); return apporter(x); }
     document.execCommand('insertText', false, tete ? l[0] + ' ' + nues.join(', ') : l.join(', ')); });
-  mot.onfocus = () => { guider(); taire(); S.vus.arrivee = 1; if (ouverte) concerner(); };
+  mot.onfocus = () => { guider(); taire(); finirTri(true); assez(); S.vus.arrivee = 1; if (ouverte) concerner(); };
   // une note est ouverte : ce qu'on écrit ou dit dans la bulle la concerne (« ça prend 15 min », « vendredi »). Elle reste ouverte et se corrige sous les yeux.
   function concerner() { if (!ouverte) return; ouverte.poser(); derniere = ouverte.t; const li = ouverte.li; setTimeout(() => amener(li), 60); pret(); }
   $('bulle').addEventListener('pointerdown', taire, true); $('moment').addEventListener('pointerdown', taire, true);
@@ -769,8 +843,8 @@
     fermer(); // autre chose : une nouvelle tâche
     const lus = Quand.couper(m, new Date()), doigt = { ...choix }, vu = null, faites = lus.map((lu, k) => creer(lu, m, doigt, vu, k));
     const t = faites[faites.length - 1]; if (dates && !faites.every(x => x.q)) dates = false; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t);
-    agi(lus.length > 1 ? lus.length + ' tâches notées' : 'noté', dite);
-    if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'sonne si l’appli est ouverte'); else autoriser(); } montrerGestes(); { const x = faites.filter(Quand.attend); if (x.length === 1) demanderHeure(x[0]); }
+    agi(lus.length > 1 ? lus.length + ' tâches notées' : 'noté', dite); su('noter'); if (lus.some(x => x.q || x.tps || x.ou || x.nrj)) su('dire');
+    if (IPHONE && S.taches.filter(t => !t.tuto).length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'sonne si l’appli est ouverte'); else autoriser(); } { const x = faites.filter(Quand.attend); if (x.length === 1) demanderHeure(x[0]); }
     // coupé à tort : un mot remet la phrase en une seule tâche
     if (lus.length > 1 || lus[0].sous && lus[0].sous.length > 1) revenirSur(lus.length > 1 ? lus.length + ' tâches' : lus[0].sous.length + ' sous-tâches', t, () => { S.taches = S.taches.filter(x => !faites.includes(x)); derniere = creer(Quand.lire(m, new Date()), m, doigt, vu, 0); }, 'regrouper');
   };
@@ -809,7 +883,7 @@
     if (!x.classList.contains('pret') && !x.classList.contains('choisi')) { annoncer(quoi); return; }
     clearTimeout(souffle); dire('', ''); $('lu').classList.remove('souffle');
     dates = false; if (x.id === 'lieu') { S.lieu = suivant(S.lieu); } else if (x.id === 'temps') { S.tps = ((S.tps || 0) + 1) % 4; S.min = 0; } else { S.nrj = ((S.nrj || 0) + 1) % 4; }
-    garder(); $('liste').scrollTop = 0; vue = ''; montrer(); monte(x.lastChild);
+    garder(); $('liste').scrollTop = 0; vue = ''; montrer(); monte(x.lastChild); su({ temps: 'horloge' }[x.id] || x.id); if (tri) return trie(x.id);
     if (S.taches.some(t => !t.fait && ici(t) && doute(t))) souffler('pale', 'en pâle : ' + ({ temps: 'autre durée', lieu: 'autre lieu', energie: 'autre énergie' }[x.id] || 'autre chose') + ', je crois', 3, 5200);
   };
   // le jour, en écrivant ou pour toutes celles qu'on a choisies
@@ -822,20 +896,22 @@
   dureeAuDoigt($('temps'), () => encours ? encours.tps ? encours : supposer(encours) : choisies ? communes() : S, m => {
     if (encours) { dites.tps = disait.tps; choix.tps = classeDe(m); choix.min = m; pret(); }
     else if (choisies) surToutes(p => (p ? 'choisies : ' : '') + direMin(m), t => { t.tps = classeDe(m); if (m) t.min = m; else delete t.min; refuser(t, { tps: t.tps }); });
-    else { filtrerA(m); garder(); $('liste').scrollTop = 0; annoncer(m ? 'ce qui tient en ' + direMin(m) : 'toutes les durées', 2600); }
+    else { filtrerA(m); garder(); $('liste').scrollTop = 0; su('horloge'); if (tri) trie('temps'); else annoncer(m ? 'ce qui tient en ' + direMin(m) : 'toutes les durées', 2600); }
   }, m => { if (!encours && !choisies) filtrerA(m); }); // la liste se trie pendant qu'on glisse
   haut.onmousedown = e => { if (encours) e.preventDefault(); }; // sans ça, toucher un signe refermerait le clavier
   function mesurer() { fermer(); reglages(); $('ecran').hidden = !IPHONE; $('vide').firstChild.textContent = 'effacer toutes mes tâches'; sur = false; mot.blur(); $('mesure').hidden = false; $('mesure').scrollTop = 0; }
   let sur = false;
   $('notifs').onclick = async () => { if (!Reveil.possible) return; if (S.notifs && Reveil.permis()) { S.notifs = false; garder(); await Reveil.taire(); reglages(); } else await autoriser(true); };
   $('poserici').onclick = () => { $('mesure').hidden = true; installer(); };
-  $('revoir').onclick = () => { $('mesure').hidden = true; dates = false; if (mot.value) { mot.value = S.brouillon = ''; pret(); } eteindre(); garder(); vue = ''; montrer(); arriver(true); };
+  $('revoir').onclick = () => { $('fiche').hidden = false; $('fiche').scrollTop = 0; };
+  $('fermerf').onclick = () => { $('fiche').hidden = true; };
+  $('refaire').onclick = () => { $('fiche').hidden = $('mesure').hidden = true; if (mot.value) { mot.value = S.brouillon = ''; pret(); } apprendre_(); };
   // ---------- une liste d'ailleurs ----------
   let lues = [], deTexte = false;
   const demander = (a, b) => { $('etat').firstChild.textContent = a; $('etat').lastChild.textContent = b; };
   function montrerImage(f) { const v = $('vue'); if (v.src) URL.revokeObjectURL(v.src); if (f) v.src = URL.createObjectURL(f); else v.removeAttribute('src'); $('modele').hidden = !!f; v.hidden = $('feuille').lastChild.hidden = !f; $('source').classList.toggle('lit', !!f); }
   function apporter(texte) {
-    taire(); fermer(); guider(); mot.blur(); clearTimeout(geste); $('mesure').hidden = true; montrerImage(); deTexte = !!texte;
+    taire(); fermer(); guider(); mot.blur(); $('mesure').hidden = true; montrerImage(); deTexte = !!texte;
     demander('tu as déjà une liste ailleurs ?', 'fais-en une capture d’écran ou une photo, on la recopie pour toi'); $('laisser').textContent = S.taches.length ? 'fermer' : 'non, commencer'; $('source').hidden = false; $('tri').hidden = true; $('apporter').hidden = false;
     if (texte) verifier(texte); else Quand.preparer().catch(() => {}); // le lecteur se charge pendant qu'on choisit l'image
   }
@@ -857,7 +933,7 @@
   $('garde').onclick = () => {
     const l = lues.map(t => t.x).filter(x => x.oui); if (!l.length) return; quitter(); S.vus.arrivee = S.vus.liste = 1;
     const la = l.map((x, k) => creer(x.lu, x.dit, {}, null, k)); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; derniere = null;
-    agi(la.length + (la.length > 1 ? ' ajoutées' : ' ajoutée')); if (la.some(t => prochain(t, new Date()))) autoriser(); montrerGestes();
+    agi(la.length + (la.length > 1 ? ' ajoutées' : ' ajoutée')); if (la.some(t => prochain(t, new Date()))) autoriser(); if (!S.vus.tuto) apprendre_();
   };
   $('jeter').onclick = () => { if (deTexte) quitter(); else apporter(); };
   $('laisser').onclick = () => { quitter(); S.vus.liste = 1; if (!S.taches.length) S.vus.arrivee = 0; garder(); if (!S.taches.length) { arriver(); } };
@@ -867,12 +943,12 @@
     try { const t = await Quand.lireImages(f, avance); if (!$('apporter').hidden) verifier(t); } catch (e) { montrerImage(); demander('je n’ai pas pu la lire', 'vérifie ta connexion, puis recommence'); } $('photos').value = '';
   };
   $('autre').onclick = () => apporter();
-  $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver(S.taches, S.appris), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
+  $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver((S.taches).filter(t => !t.tuto), S.appris), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
   $('reprendre').onclick = () => $('fichier').click();
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const x = await f.text(), l = Dehors.relire(x); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l, '', Dehors.savoir(x)) : annoncer('ce n’est pas une sauvegarde'); };
   function reglages() {
     $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('poserici').hidden = !Ecran.propose(); $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'ce navigateur ne permet pas d’être prévenu appli fermée.' : ''; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
-    const f = S.taches.filter(t => t.fait).sort((a, b) => b.fait - a.fait); $('faites').hidden = !f.length;
+    const f = miennes_().filter(t => t.fait).sort((a, b) => b.fait - a.fait); $('faites').hidden = !f.length;
     $('faites').querySelector('.choix').replaceChildren(...f.map(t => { const b = document.createElement('button'), s = document.createElement('span'), m = document.createElement('em'), d = new Date(t.fait); b.type = 'button'; s.textContent = nommer(t); m.textContent = d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); b.append(s, m); b.onclick = () => { t.fait = null; garder(); reglages(); vue = ''; montrer(); }; return b; }));
   }
   $('miennes').onclick = () => { const d = $('donnees'); d.hidden = !d.hidden; $('miennes').lastChild.textContent = d.hidden ? 'voir' : 'cacher'; $('miennes').setAttribute('aria-expanded', !d.hidden); };
@@ -931,6 +1007,7 @@
   setInterval(() => { if (!document.hidden) veiller(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) veiller(); });
   setInterval(() => { if (!document.hidden) { passer(); montrer(); } }, 6e4); // « demain » devient « aujourd'hui » tout seul
+  if (S.taches.some(t => t.tuto === 'ex')) { S.taches = S.taches.filter(t => t.tuto !== 'ex'); eteindre(); }
   passer(); montrer(); veiller(); addEventListener('online', confier);
   const venu = () => { if (/#recu=/.test(location.hash)) { const h = location.hash; history.replaceState(null, '', location.pathname + location.search); recevoir(h); } }; addEventListener('hashchange', venu); venu();
   arriver();

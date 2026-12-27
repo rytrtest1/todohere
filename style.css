@@ -221,6 +221,14 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 .lecon #liste{pointer-events:none;overflow:hidden}.lecon #nom{pointer-events:none}.lecon #micro{pointer-events:none}
 .lecon #liste .rond svg{opacity:.7}
 #moment .appelle{color:var(--encre);animation:appelle 1.5s ease-in-out infinite}@keyframes appelle{0%,100%{transform:scale(1);color:var(--doux)}50%{transform:scale(1.28);color:var(--encre)}}
+/* ce que l'appli suppose : gris. Ce qui a été dit ou touché : blanc */
+#fort,.ecrit #energie,.montre-aussi #energie{display:none!important}.ecrit #fort,.montre-aussi #fort{display:flex!important}
+.ecrit #moment button:not(.choisi){color:#666}#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}
+#liste .cloche.devine{color:var(--doux)}
+#moment .barre{display:none}#liste .dv span{display:inline;width:auto}
+#liste .dv{display:flex;flex-direction:row;gap:12px;font-size:15px;line-height:20px;color:var(--doux);white-space:nowrap}.dv .devine{color:var(--sombre)}#liste .ouverte .dv,#liste .dv:empty{display:none}
+#lu{position:relative}#pourjour{position:absolute;inset:0 auto 0 0;width:70%;height:100%;margin:0;opacity:0;font-size:16px;pointer-events:none}#lu.date #pourjour{pointer-events:auto}
+#pourjour::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
 #installer{position:absolute;inset:0;z-index:6;background:#000;padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 18px);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:auto;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
 #installer h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.17em;padding-left:.17em;text-transform:uppercase;line-height:44px}
 #logo{flex:none;width:111px;height:109px;margin:clamp(10px,5vh,44px) 0 clamp(16px,4vh,34px);fill:none;stroke:#707070;stroke-width:5.8}#logo path+path{stroke:var(--encre)}

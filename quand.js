@@ -425,17 +425,18 @@ const Quand = (() => {
   const AVANT = /^(?:prendre|reprendre|preparer|acheter|racheter|trouver|reserver|annuler|decaler|confirmer|appeler|rappeler|payer|imprimer|chercher|commander|envoyer|cadeau)(?![\w-])/;
   const ceJour = t => { const q = t.q, n = sans(t.mot); return !q.du && !q.avant && !q.dici && (!!q.h && !q.dit || RDV.test(n) && !AVANT.test(n)); };
   // 1 : aujourd'hui, 2 : faisable et ça a une fin, 3 : faisable et sans fin, 4 : pas encore
+  const fort = t => !!t.imp || typeof Devine !== 'undefined' && !!Devine.supposer(t).imp; // dit, ou supposé
   function groupe(t, now) {
-    if (!t.q) return t.imp ? 2 : 3; // important et sans date : juste après aujourd'hui, avant le reste de la semaine
+    if (!t.q) return fort(t) ? 2 : 3; // important et sans date : juste après aujourd'hui, avant le reste de la semaine
     // un moment qui dure : à venir tant qu'il n'a pas commencé, sauf s'il est tout proche ; s'il est long, il ne presse pas
-    if (t.q.du) { const d = ecart(t.q.du, now), f = ecart(t.q.j, now); if (t.q.des || f > 8) return d > 0 ? 4 : t.imp ? 2 : 3; }
+    if (t.q.du) { const d = ecart(t.q.du, now), f = ecart(t.q.j, now); if (t.q.des || f > 8) return d > 0 ? 4 : fort(t) ? 2 : 3; }
     const k = ecart(t.q.j, now), dernier = fin(t.q) <= +plus(auj(now), 1);
     const bientot = t.q.h && fin(t.q) - now < 12 * H || t.q.ce && t.q.j <= iso(now);
     return k <= 0 || dernier || bientot ? 1 : t.r ? 4 : !ceJour(t) && k < (t.q.dici || t.q.du ? 9 : 7) ? 2 : 4;
   }
   // parmi les « sans fin », celles dont on ne sait rien passent avant celles où la personne a dit « pas de date »
   function trier(l, now) {
-    return l.map((t, i) => [groupe(t, now), t.q ? fin(t.q) : t.sans ? 1 : 0, i, t]).sort((a, b) => a[0] - b[0] || (a[0] < 4 ? !!b[3].imp - !!a[3].imp : 0) || a[1] - b[1] || a[2] - b[2]).map(x => x[3]);
+    return l.map((t, i) => [groupe(t, now), t.q ? fin(t.q) : t.sans ? 1 : 0, i, t]).sort((a, b) => a[0] - b[0] || (a[0] < 4 ? fort(b[3]) - fort(a[3]) : 0) || a[1] - b[1] || a[2] - b[2]).map(x => x[3]);
   }
   // la réponse à « pour quand ? » : une phrase qui ne dit qu'un moment. Sinon c'est une nouvelle chose à faire.
   const DEBUT = /^(?:(?:euh|heu|ben|bah|alors|non|oui|en fait|plutot|c'est|ce sera|ca serait|disons|pour|a faire)[\s,]+)+/;

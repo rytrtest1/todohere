@@ -555,7 +555,7 @@ const Quand = (() => {
     return n;
   }
   // ---------- quand rappeler ----------
-  // De lui-même quand la phrase donne une heure (à cette heure-là, exactement) ou une limite (« avant vendredi » : la veille, à 9 h).
+  // Rien ne sonne de soi-même. Demandé (« rappelle-moi », ou la cloche), une heure dite sonne à cette heure-là, une limite la veille à 9 h.
   // Choisi (« rappel jeudi 18 h », ou dans la note ouverte) : ce jour-là, à cette heure-là, et rien d'autre.
   // Demandé (« rappelle-moi », ou la cloche), il trouve toujours un moment.
   let MATIN = '09:00'; // l'heure des rappels du matin, réglée dans les paramètres
@@ -578,12 +578,13 @@ const Quand = (() => {
   function rappel(t, now) {
     if (t.rappel === false || t.fait) return null;
     if (t.al) { const d = de(t.al.j, t.al.h); return +d > (t.depuis || 0) ? d : null; }
+    if (!t.rappel) return null; // la cloche se tait tant qu'on ne l'a pas demandée
     const d = calcul(t, now, t.rappel), depuis = t.depuis || +now;
     if (!d || +d > depuis) return d;
-    if (!t.rappel) return null; // trop tard pour prévenir de lui-même, et personne n'a rien demandé
     if (!t.fixe) { const soir = de(iso(new Date(depuis)), '18:00'); t.fixe = +soir - depuis > H ? +soir : Math.ceil((depuis + H) / 9e5) * 9e5; } // demandé, mais le bon moment est passé : ce soir, ou dans une heure
     return new Date(t.fixe);
   }
   const direRappel = (d, now) => { const x = dire({ j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }, now); return 'rappel ' + (/^\d+ h|^mi/.test(x) ? 'à ' : '') + x; };
-  return { regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
+  const auto = (t, now) => calcul(t, now, false); // l'ancienne façon, pour ceux qui l'avaient
+  return { auto, regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
 })();

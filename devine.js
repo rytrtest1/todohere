@@ -14,7 +14,7 @@ const Devine = (() => {
   const LIEU = [
     ['maison', M('lessive|aspirateur|repasser|lave vaisselle|vaisselle|(?:etendre|plier|ranger) (?:le |du )?linge|(?:changer|laver) (?:les |mes )?draps|tondre|(?:sortir|descendre) (?:la|les) poubelles?|nettoyer (?:la|le) (?:cuisine|salle de bains?|frigo|four)|ranger (?:la |ma |le )?(?:chambre|cuisine|salon|cave|garage|cabanon|grenier)')],
     ['dehors', M('pharmacie|boulangerie|decheterie|dechetterie|poster|pressing|faire le plein|(?:faire|aller faire) (?:les|des|quelques) courses|(?:recuperer|chercher|retirer) (?:un |le |mon |les )?(?:colis|paquet)|acheter (?:du |le )?pain')]];
-  const FORT = M('payer|loyer|impots?|declarer|declaration|amende|urssaf|resilier|renouveler|actualisation|decouvert|mise en demeure');
+  const FORT = M('payer|rendre(?= (?:le|la|les|l\'|mon|ma|mes|un|une|des) ?(?:livres?|dossiers?|devoirs?|cles?|voiture|colis|papiers?|rapport|memoire|appartement|badge|carte))|loyer|impots?|declarer|declaration|amende|urssaf|resilier|renouveler|actualisation|decouvert|mise en demeure');
   const AILLEURS = M('en ligne|sur internet|au (?:travail|boulot|bureau)|chez');
   /** { tps, ou, imp } : seulement ce que la personne n'a ni dit, ni touché, ni refusé */
   function supposer(t) {

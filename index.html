@@ -19,7 +19,7 @@
 <main id="appli">
 <section id="alerte" role="alert" hidden><p></p><p></p><div><button type="button">fait</button><button type="button">dans une heure</button><button type="button">vu</button></div></section>
 <label id="frisson" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
-<div id="tete"><h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button></div>
+<div id="tete"><button type="button" id="dates" aria-label="les dates" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><rect x="2.8" y="3.6" width="13.4" height="11.8" rx="2.4"/><path d="M2.8 7.4h13.4M6.3 2v3M12.7 2v3"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button></div>
 <button type="button" id="averti" aria-label="enlever le filtre" hidden><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
 <p id="rien" hidden></p>
 <ul id="liste" aria-label="à faire"></ul>
@@ -52,15 +52,17 @@
 <section id="mesure" hidden aria-label="paramètres">
 <button id="fermer" type="button" aria-label="fermer les paramètres"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M4.2 3.7l10.6 10.6M14.8 3.7L4.2 14.3"/></svg></button>
 <h2>paramètres</h2>
-<div class="choix"><button id="notifs" type="button"><span>notifications</span><em></em></button><button id="matin" type="button"><span>rappels du matin</span><em></em></button><button id="vibre" type="button"><span>petite vibration</span><em></em></button><button id="poserici" type="button" hidden><span>mettre sur l’écran d’accueil</span></button><button id="revoir" type="button"><span>revoir l’introduction</span></button></div>
-<div id="faites"><h2>fait aujourd’hui</h2><div class="choix"></div><p>toucher une ligne la remet dans la liste</p></div>
+<div class="choix"><button id="notifs" type="button"><span>notifications</span><em></em></button><button id="vibre" type="button"><span>vibration</span><em></em></button><button id="revoir" type="button"><span>tutoriel</span></button><button id="poserici" type="button" hidden><span>mettre sur l’écran d’accueil</span></button></div>
 <p id="pourquoi"></p>
-<h2>mes tâches</h2>
+<div class="choix" style="margin-top:28px"><button id="miennes" type="button" aria-expanded="false"><span>mes tâches</span><em>voir</em></button></div>
+<div id="donnees" hidden>
+<div id="faites"><h2>fait aujourd’hui</h2><div class="choix"></div><p>toucher une ligne la remet dans la liste</p></div>
 <div class="choix"><button id="autre" type="button"><span>importer une liste</span></button><button id="sauver" type="button"><span>sauvegarder</span><em></em></button><button id="reprendre" type="button"><span>reprendre une sauvegarde</span></button></div>
 <p>La sauvegarde est un fichier à garder où tu veux.</p>
 <input id="fichier" type="file" accept=".json,.txt,application/json,text/plain" hidden aria-label="fichier de sauvegarde">
 <div class="choix" style="margin-top:28px"><button id="vide" type="button"><span></span></button></div>
 <p id="ecran" hidden>Ici, dans le navigateur, l’iPhone peut effacer tes tâches après une semaine sans l’ouvrir. Sur l’écran d’accueil, non.</p>
+</div>
 </section>
 </main>
 <script src="devine.js"></script><script src="quand.js"></script>

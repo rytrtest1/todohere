@@ -202,11 +202,13 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 /* les listes dépliées : les mêmes ronds, un cran plus loin que ceux des tâches */
 li.dep:not(.fait) .sous:not(:empty){display:block;margin:2px 0 4px}
 li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
-#tete:has(~#liste.eteint) #loupe{opacity:.45}#appli:not(.cherche):has(.ecrit) #loupe{opacity:.45}
+#dates{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}#dates[hidden]{display:none}
+#dates svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#dates .croix,#dates.choisi svg{display:none}#dates.choisi .croix{display:block}#dates.choisi{color:var(--encre)}
+#tete:has(~#liste.eteint) :is(#dates,#loupe){opacity:.45}#appli:not(.cherche):has(.ecrit) :is(#dates,#loupe){opacity:.45}
 #liste .jourtitre{display:flex;align-items:flex-end;min-height:54px;padding:0 24px 5px 12px;font-size:15px;line-height:20px;color:var(--doux);pointer-events:none}#liste .jourtitre:first-child{min-height:28px}#liste.eteint .jourtitre{opacity:.45}
 #loupe{position:absolute;right:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
 #loupe svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#loupe .croix,#loupe.choisi svg{display:none}#loupe.choisi .croix{display:block}#loupe.choisi{color:var(--encre)}
-.cherche #moment,.cherche #averti{opacity:0;pointer-events:none}
+.cherche #moment,.cherche #dates,.cherche #averti{opacity:0;pointer-events:none}
 /* soulevée : elle suit le doigt, les autres lui font place */
 #liste .tenue{z-index:2;background:var(--fond)}#liste.bouge li:not(.tenue){transition:transform .22s cubic-bezier(.32,.72,.2,1)}
 #moment{grid-template-columns:repeat(3,94px)}
@@ -218,7 +220,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* ce que l'appli suppose : gris. Ce qui a été dit ou touché : blanc */
 #moment{grid-template-columns:repeat(3,90px)}@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
 /* tout à gauche, à part : les jours. Au centre : le temps, le lieu, l'énergie. Tout à droite : important */
-#pour{position:absolute;left:12px;top:0;width:48px;display:grid}#pour span{display:none}#pourjour{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;font-size:16px;pointer-events:none}.ecrit #pourjour{pointer-events:auto}
+#pour{position:absolute;left:12px;top:0;width:48px;display:grid}#pour span{display:none}#dessus:not(.ecrit,.montre-aussi) #pour{display:none}#pourjour{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;font-size:16px;pointer-events:none}.ecrit #pourjour{pointer-events:auto}
 #pourjour::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
 /* le point d'exclamation n'est là que s'il a quelque chose à dire */
 #fort{position:absolute;top:0;right:12px;width:48px;display:none!important}#fort.choisi,.ecrit #fort{display:flex!important}#fort span{display:none}#fort svg{stroke-width:1.7}
@@ -228,6 +230,12 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 #moment button:not(.choisi),.ecrit #moment button:not(.choisi){color:#626262}#moment button.pret:not(.choisi),#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}
 #liste .cloche.devine{color:var(--doux)}
 #moment .barre{display:none}#liste .dv span{display:inline;width:auto}
+#liste .jeter{display:none;position:absolute;right:4px;top:0;width:48px;height:48px;place-items:center;color:var(--sombre);transform:translateX(var(--x,0px))}#liste .ouverte .jeter{display:grid}#liste .jeter svg{width:19px;height:19px;margin:0;stroke:currentColor!important;stroke-width:1.3}#liste .jeter path{stroke-dasharray:none;stroke-dashoffset:0;stroke-width:inherit}#liste .ouverte .mots>span:first-child{padding-right:34px}
+/* on écrit dans la note : la bulle s'efface, la note prend toute la place jusqu'au clavier */
+.dedans :is(#bulle,#lu,#moment),.dedans #dessus:not(:has(#annuler:not([hidden]))){display:none}
+/* envoi à la voix : le rond se remplit, le temps de se raviser */
+#ok{position:relative}#ok.compte::after{content:'';position:absolute;inset:50% auto auto 50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:conic-gradient(var(--encre) var(--c,0%),#3a3a3a 0);-webkit-mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);animation:compte 3s linear forwards}
+@property --c{syntax:'<percentage>';inherits:false;initial-value:0%}@keyframes compte{to{--c:100%}}
 #liste .dv{display:flex;flex-direction:row;gap:12px;font-size:15px;line-height:20px;color:var(--doux);white-space:nowrap}.dv .devine{color:var(--sombre)}#liste .dv .fort{color:var(--encre)}#liste .dv .fort.devine{color:var(--sombre)}#liste .dv .fort{font-weight:600}#liste .ouverte .dv,#liste .dv:empty{display:none}
 #installer{position:absolute;inset:0;z-index:6;background:#000;padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 18px);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:auto;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
 #installer h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.17em;padding-left:.17em;text-transform:uppercase;line-height:44px}

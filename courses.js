@@ -90,6 +90,9 @@
   Object.assign(Q, { courses, panier, meme, achats });
   // ce qui parle de la tâche sort du titre avant toute autre lecture
   const lire_ = Q.lire, couper_ = Q.couper;
-  Q.lire = (phrase, now) => { const a = Q.alleger(phrase, now), lu = lire_(a.s, now); if (lu.imp && !lu.seulImp && /(?:^|\s)(?:si|que|pourquoi|quand|comme)$/.test(lu.mot || '')) { lu.mot = a.s.replace(/'/g, '’'); delete lu.imp; } return a.s === phrase && !Object.keys(a.extra).length ? lu : { ...lu, ...a.extra, seul: false }; };
+  // « il faut absolument », « sans faute » : dit avec insistance, c'est important
+  const INSISTE = /(?<![\wÀ-ÿ-])(?:absolument|imp[ée]rativement|sans faute|[àa] tout prix|co[ûu]te que co[ûu]te)(?![\wÀ-ÿ-])/i;
+  Q.lire = (phrase, now) => { const i = INSISTE.exec(phrase); if (i) { const lu = lireLa((phrase.slice(0, i.index) + phrase.slice(i.index + i[0].length)).replace(/\s{2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, ''), now); if (lu.mot) return { ...lu, imp: lu.imp === undefined ? true : lu.imp }; } return lireLa(phrase, now); };
+  const lireLa = (phrase, now) => { const a = Q.alleger(phrase, now), lu = lire_(a.s, now); if (lu.imp && !lu.seulImp && /(?:^|\s)(?:si|que|pourquoi|quand|comme)$/.test(lu.mot || '')) { lu.mot = a.s.replace(/'/g, '’'); delete lu.imp; } return a.s === phrase && !Object.keys(a.extra).length ? lu : { ...lu, ...a.extra, seul: false }; };
   Q.couper = (phrase, now) => { const a = Q.alleger(phrase, now), l = couper_(a.s, now); return Object.keys(a.extra).length && l.length ? l.map((x, i) => i === l.length - 1 || l.length === 1 ? { ...x, ...a.extra } : x) : l; };
 })();

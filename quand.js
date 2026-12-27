@@ -11,8 +11,8 @@ const Quand = (() => {
   const p2 = n => String(n).padStart(2, '0'), iso = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const de = (j, h) => { const [a, m, d] = j.split('-').map(Number), [x, y] = (h || '23:59').split(':').map(Number); return new Date(a, m - 1, d, x, y); };
-  // la journée finit à 5 h du matin, pas à minuit
-  const auj = now => { const d = new Date(+now - 5 * H); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  // aujourd'hui, c'est le jour qu'affiche le téléphone, même à 2 h du matin
+  const auj = now => new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const ecart = (j, now) => Math.round((de(j, '12:00') - plus(auj(now), 0) - 12 * H) / (24 * H));
   // sans accents ni majuscules, mais de la même longueur que l'original
   const sans = s => Array.from(s, c => { const b = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return b.length === c.length ? b : c; }).join('');
@@ -20,7 +20,79 @@ const Quand = (() => {
   const partie = m => m && (m = m.replace(/^l'/, '').replace('apres midi', 'apres-midi')) in PARTIE ? { h: PARTIE[m], dit: m === 'apres-midi' || m === 'aprem' ? 'après-midi' : m } : {};
   const pa = "(?:\\s+(?:au\\s+|dans\\s+)?(l'apres[- ]midi|matin|midi|apres[- ]midi|aprem|soir))?";
 
+  // ---------- un moment qui dure : « la première semaine de janvier », « mi-mars », « du 4 au 8 », « à partir du 4 » ----------
+  // { du, j } : du premier au dernier jour, et le nom qu'on lui donne. { du, des } : à partir de ce jour-là, sans fin.
+  const RANGS = { pr: 1, '1': 1, de: 2, se: 2, '2': 2, tr: 3, '3': 3, qu: 4, '4': 4 }, NOMSR = ['', 'premier', 'deuxième', 'troisième', 'quatrième'], RG = '(premiere?|1(?:ere|re|er)|deuxieme|seconde?|2(?:e|eme|nde?)|troisieme|3(?:e|eme)|quatrieme|4(?:e|eme)|avant[- ]dernier|avant[- ]derniere|derniere?)';
+  const rangDe = x => /^avant/.test(x) ? -2 : /^dern/.test(x) ? -1 : RANGS[x.slice(0, 2)] || RANGS[x[0]], leRang = (k, e) => k < 0 ? (k === -2 ? 'avant-' : '') + (e ? 'dernière' : 'dernier') : k === 1 ? 'premi' + (e ? 'ère' : 'er') : NOMSR[k];
+  const jm = d => (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()], lundi = d => plus(d, -((d.getDay() + 6) % 7));
+  const paques = y => { const a = y % 19, b = y / 100 | 0, c = y % 100, d = b >> 2, e = b % 4, g = (8 * b + 13) / 25 | 0, h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = (a + 11 * h + 19 * l) / 433 | 0, p = h + l - 7 * m; return new Date(y, (p + 90) / 25 - 1 | 0, (p + 33 * ((p + 90) / 25 | 0) + 19) % 32); };
+  const AVP = "(?:(avant|avt|d'ici(?: a)?|apres|passe|des|a partir d[eu]|a compter d[eu]|pas avant)\\s+|(pendant|durant|dans(?: le (?:courant|cours) d[eu])?|pour|sur|vers|en|a|au cours d[eu]|courant)\\s+)?(?:la |le |l'|les |au |du )?";
+  const MX = "(?:(?:mois d(?:e |'))?(" + nm + ")\\.?(?: prochain)?(?:\\s+(20\\d\\d))?|(?:le |ce |du )?mois (prochain|suivant|d'apres)|(?:le |ce |du )?mois(?:[- ]ci| en cours)?)", MXA = MX.slice(0, -1) + "|(?:l')?annee( prochaine)?)";
+  function periode(n, now) {
+    const a = auj(now); let m; const E = (r, f) => { const x = new RegExp('(?<![\\w-])' + r + '(?![\\w-])').exec(n); return x && (m = x, f(x)); };
+    // le mois dont on parle : le prochain qui n'est pas fini
+    const mois = (nom, an, suivant) => { if (nom) { const mo = DEBUTS.findIndex(p => nom.startsWith(p)), y = +an || a.getFullYear(); return { y, mo, libre: !an }; } const d = new Date(a.getFullYear(), a.getMonth() + (suivant ? 1 : 0), 1); return { y: d.getFullYear(), mo: d.getMonth(), libre: false }; };
+    const nomMois = M => MOIS[M.mo] + (new Date(M.y, M.mo, 1) - a > 330 * 24 * H ? ' ' + M.y : ''), de_ = x => (/^[aeiouh]/.test(sans(x)) ? 'd’' : 'de ') + x;
+    const pose = (M, f) => { let b = f(M.y, M.mo); if (M.libre && b[1] < a) { M.y++; b = f(M.y, M.mo); } return b; };
+    // avant la période, dès la période, après la période, ou pendant
+    const rend = ([d, f], nom, av) => { const R = { a: m.index, b: m.index + m[0].length }; av = av || '';
+      if (/^av/.test(av)) return { ...R, j: iso(d), avant: true }; if (/^d'/.test(av)) return { ...R, j: iso(f), dici: true };
+      if (av) { const x = /^(?:ap|pas?se)/.test(av) ? plus(f, 1) : d; return { ...R, j: iso(x), du: iso(x), des: 1 }; }
+      if (iso(d) === iso(f)) return { ...R, j: iso(d) }; return { ...R, j: iso(f), du: iso(d), nom }; };
+    const pourQuoi = x => x && m[0].startsWith('pour ') && !/^zzz/.test(n) ? { ...x, j: x.du || x.j, du: undefined, nom: undefined, avant: true, reste: true } : x, seulFin = () => /^\s*(?:$|[,.;:)]|(?:a la maison|au travail|au bureau|dehors|chez moi|le matin|le soir|important|urgent))/.test(n.slice(m.index + m[0].length));
+    const semaine = d => [lundi(d), plus(lundi(d), 6)], un = d => d && [d, d];
+    return E(AVP + RG + '\\s+(semaine|quinzaine|week-?end|we|' + nj + ")\\s+(?:de |du |d')" + MXA, x => {
+        const an = /annee(?: prochaine)?$/.test(x[0]), k = rangDe(x[3]), M = an ? { y: a.getFullYear() + (x[8] ? 1 : 0), mo: k < 0 ? 11 : 0, libre: !x[8] } : mois(x[5], x[6], x[7]), quoi = x[4], f = (y, mo) => { const fin = new Date(y, mo + 1, 0), deb = new Date(y, mo, 1);
+          if (quoi === 'quinzaine') return k === 1 ? [deb, new Date(y, mo, 15)] : [new Date(y, mo, 16), fin];
+          if (quoi === 'semaine') { let b = k > 0 ? semaine(new Date(y, mo, 4 + 7 * (k - 1))) : semaine(new Date(y, mo, fin.getDate() - 3 + 7 * (k + 1))); return [b[0] < deb ? deb : b[0], b[1] > fin ? fin : b[1]]; } // la première : celle qui a le plus de jours dans le mois
+          const w = /^we/.test(quoi) ? 6 : JOURS.indexOf(quoi), p = k > 0 ? new Date(y, mo, 1 + (w - deb.getDay() + 7) % 7 + 7 * (k - 1)) : new Date(y, mo, fin.getDate() - (fin.getDay() - w + 7) % 7 + 7 * (k + 1)); return w === 6 && /^we/.test(quoi) ? [p, plus(p, 1)] : [p, p]; };
+        let b = pose(M, f); if (!an && !x[5] && !x[7] && b[1] < a) { const d = new Date(M.y, M.mo + 1, 1); M.y = d.getFullYear(); M.mo = d.getMonth(); b = f(M.y, M.mo); } const fem = /^(?:sem|qui)/.test(quoi) ? 'e' : ''; return rend(b, leRang(k, fem) + ' ' + (/^we/.test(quoi) ? 'week-end' : quoi) + ' ' + de_(nomMois(M)), x[1]); })
+      || E(AVP + '(?:tout )?(debut|mi|milieu|fin|courant)(?:[- ]+(?:de |du |d\'|le |la |l\')?|\\s+)' + MX, x => {
+        const M = mois(x[4], x[5], x[6]), p = x[3][0] === 'm' ? 'mi' : x[3]; if (!x[4] && !x[6] && p === 'fin' || x[1] && /^(?:av|d')/.test(x[1]) && x[4]) return null; if (!x[4] && !x[6]) M.libre = false;
+        const f = (y, mo) => p === 'debut' ? [new Date(y, mo, 1), new Date(y, mo, 10)] : p === 'mi' ? [new Date(y, mo, 11), new Date(y, mo, 20)] : p === 'fin' ? [new Date(y, mo, 21), new Date(y, mo + 1, 0)] : [new Date(y, mo, 1), new Date(y, mo + 1, 0)];
+        let b = pose(M, f); if (!x[4] && b[1] < a) { const d = new Date(M.y, M.mo + 1, 1); M.y = d.getFullYear(); M.mo = d.getMonth(); b = f(M.y, M.mo); }
+        if (x[1] && /^av/.test(x[1]) && p === 'fin') return { a: m.index, b: m.index + m[0].length, j: iso(b[1]), avant: true };
+        return rend(b, (p === 'debut' ? 'début ' : p === 'mi' ? 'mi-' : p === 'fin' ? 'fin ' : '') + nomMois(M), x[1]); })
+      || E(AVP + "(debut|milieu|fin) de (?:la )?semaine du (\\d{1,2})(?:er)?(?:\\s+(" + nm + "))?", x => { let d = x[5] ? new Date(a.getFullYear(), DEBUTS.findIndex(p => x[5].startsWith(p)), +x[4]) : moisOu(plus(a, -6), +x[4]); if (!d) return null; if (plus(d, 6) < a) d.setFullYear(d.getFullYear() + 1); const l = lundi(d), [i, k] = { debut: [0, 1], milieu: [2, 3], fin: [3, 6] }[x[3]]; return rend([plus(l, i), plus(l, k)], jm(plus(l, i)) + (k - i > 1 ? ' au ' : ' ou ') + jm(plus(l, k)), x[1]); })
+      || E(AVP + "semaine (?:du |commencant le )(?:(?:" + nj + ") )?(\\d{1,2})(?:er)?(?: au (\\d{1,2})(?:er)?)?(?:\\s+(" + nm + ")\\.?(?:\\s+(20\\d\\d))?)?", x => {
+        const d = x[5] ? new Date(+x[6] || a.getFullYear(), DEBUTS.findIndex(p => x[5].startsWith(p)), +x[3]) : moisOu(plus(a, -6), +x[3]); if (!d) return null; if (x[5] && !x[6] && plus(d, 6) < a) d.setFullYear(d.getFullYear() + 1); const b = semaine(d); return rend(b, 'semaine du ' + jm(b[0]), x[1]); })
+      || E('(?:(?:pendant |dans |durant )?les )?(deux|trois) (premieres|dernieres) semaines (?:de |du |d\')' + MX, x => { const M = mois(x[3], x[4], x[5]), k = nb(x[1]); if (!x[3] && !x[5]) M.libre = false; const b = pose(M, (y, mo) => x[2][0] === 'p' ? [new Date(y, mo, 1), new Date(y, mo, 7 * k)] : [plus(new Date(y, mo + 1, 0), 1 - 7 * k), new Date(y, mo + 1, 0)]); return rend(b, x[1] + ' ' + x[2].replace('eres', 'ères') + ' semaines ' + de_(nomMois(M))); })
+      || E(AVP + "semaine de (noel|paques|la toussaint)", x => { const f = y => semaine(x[3] === 'noel' ? new Date(y, 11, 25) : x[3] === 'paques' ? plus(paques(y), 1) : new Date(y, 10, 1)); let b = f(a.getFullYear()); if (b[1] < a) b = f(a.getFullYear() + 1); return rend(b, 'semaine du ' + jm(b[0]), x[1]); })
+      || E(AVP + "(?:week-?end|we) du (\\d{1,2})(?:er)?(?:(?: et| au|[-/]) ?\\d{1,2})?(?:\\s+(" + nm + ")\\.?(?:\\s+(20\\d\\d))?)?", x => {
+        let d = x[4] ? new Date(+x[5] || a.getFullYear(), DEBUTS.findIndex(p => x[4].startsWith(p)), +x[3]) : moisOu(a, +x[3]); if (!d) return null; if (x[4] && !x[5] && d < a) d.setFullYear(d.getFullYear() + 1); d = d.getDay() === 0 ? plus(d, -1) : plus(d, (6 - d.getDay() + 7) % 7); return rend([d, plus(d, 1)], 'week-end du ' + jm(d), x[1]); })
+      || E(AVP + "(debut|milieu|mi|courant)(?: |-)(?:de |d')?(?:la )?semaine( prochaine)?", x => { let l = plus(lundi(a), x[4] ? 7 : 0); const f = () => x[3] === 'debut' ? [l, plus(l, 1)] : x[3] === 'courant' ? [l, plus(l, 6)] : [plus(l, 2), plus(l, 3)]; if (f()[1] < a) l = plus(l, 7); return rend(f(), x[3] === 'courant' ? 'semaine du ' + jm(l) : f()[0].getMonth() === f()[1].getMonth() ? f()[0].getDate() + ' ou ' + jm(f()[1]) : jm(f()[0]) + ' ou ' + jm(f()[1]), x[1]); })
+      || E("(?:dans |pendant |au )?(?:le )?(?:courant|cours) de (?:la )?semaine( prochaine)?", x => { const l = plus(lundi(a), x[1] ? 7 : 0); return rend([l < a ? a : l, plus(l, 6)], 'semaine du ' + jm(l)); })
+      || E("(?:en |a la )?fin de (?:la )?semaine prochaine", () => { const l = plus(lundi(a), 7); return rend([plus(l, 3), plus(l, 6)], 'du ' + jm(plus(l, 3)) + ' au ' + jm(plus(l, 6))); })
+      || E("(?:pendant |dans )?(?:la )?semaine (?:d'apres|suivante)(?: la semaine prochaine)?|(?:la )?semaine (?:d')?apres la semaine prochaine|semaine en huit", () => { const l = plus(lundi(a), 14); return rend(semaine(l), 'semaine du ' + jm(l)); })
+      || E('(?:le )?(' + nj + ')(?: matin| soir| apres-midi)? (?:de )?(?:la )?semaine (prochaine|d\'apres|suivante)', x => rend(un(plus(lundi(a), (x[2] === 'prochaine' ? 7 : 14) + (JOURS.indexOf(x[1]) + 6) % 7)), ''))
+      || E('(avant |pour )?(?:le )?(\\d{1,2})(?:er)? (?:du |de )?mois (?:prochain|suivant)', x => rend(un(new Date(a.getFullYear(), a.getMonth() + 1, +x[2])), '', /^av/.test(x[1] || '') ? 'avant' : ''))
+      || E("(?:(?:entre )(?:le )?|du |de |le |les )(\\d{1,2})(?:er)?(?:\\s+(" + nm + "))?\\s+(et|au|a|ou)\\s+(?:le )?(\\d{1,2})(?:er)?(?:\\s+(" + nm + ")\\.?(?:\\s+(20\\d\\d))?|(?= inclus|[,.]|$))", x => {
+        if (!x[5] && !/^(?:entre|du)/.test(x[0]) || /^(?:de|le|les) /.test(x[0]) && x[3] === 'a') return null; const dec = (jo, mo, y) => mo < 0 ? moisOu(a, jo) : new Date(y, mo, jo), M = z => z ? DEBUTS.findIndex(p => z.startsWith(p)) : -1; let y = +x[6] || a.getFullYear(), f = dec(+x[4], M(x[5]), y); if (!f) return null; if (!x[6] && f < a) f = dec(+x[4], M(x[5]), ++y);
+        let d = x[2] ? new Date(f.getFullYear(), M(x[2]), +x[1]) : new Date(f.getFullYear(), f.getMonth(), +x[1]); if (d > f) d = x[2] ? new Date(d.getFullYear() - 1, d.getMonth(), d.getDate()) : new Date(f.getFullYear(), f.getMonth() - 1, +x[1]); if (f - d > 200 * 24 * H) return null;
+        const g = d.getMonth() === f.getMonth() ? (d.getDate() === 1 ? '1er' : d.getDate()) : jm(d); return rend([d, f], x[3] === 'ou' || plus(d, 1) >= f ? g + (x[3] === 'ou' ? ' ou ' : ' et ') + jm(f) : 'du ' + g + ' au ' + jm(f)); })
+      // la saison, l'année, les vacances, la rentrée
+      || E(AVP + "(?:cet |ce |cette )?(ete|hiver|automne|printemps)( prochain)?", x => { if (!x[1] && !x[2] && !/^(?:cet|ce|l'|au |a l')/.test(x[0]) && !x[4]) return null; if (TENU.test(n)) return null; const [mo, jo, mf, jf] = { e: [5, 21, 8, 21], h: [11, 21, 2, 19], a: [8, 22, 11, 20], p: [2, 20, 5, 20] }[x[3][0]], f = y => [new Date(y, mo, jo), new Date(mf < mo ? y + 1 : y, mf, jf)]; let y = a.getFullYear() - 1; while (f(y)[1] < a) y++; return pourQuoi(rend(f(y), { e: 'été', h: 'hiver', a: 'automne', p: 'printemps' }[x[3][0]], x[1])); })
+      || E("(?:(avant|pour|apres|a|des) )la rentree", x => { const hiver = a.getMonth() === 11 || a.getMonth() === 0 && a.getDate() < 6, y = a.getFullYear() + (hiver && a.getMonth() === 11 || !hiver && a.getMonth() > 8 ? 1 : 0), d = hiver ? lundi(new Date(y, 0, 8)) : new Date(y, 8, 1); return rend([d, plus(d, hiver ? 6 : 14)], 'rentrée', /^(?:av|ap|des)/.test(x[1]) ? x[1] : ''); })
+      || E("(?:(avant|apres|pendant|durant|des) )les vacances(?: de noel| d'hiver| d'ete| scolaires)?", x => { const h = /noel/.test(x[0]) || !/d'/.test(x[0]) && (a.getMonth() === 11 || a.getMonth() === 0 && a.getDate() < 6), e = /ete/.test(x[0]) || !/d'/.test(x[0]) && a.getMonth() > 4 && a.getMonth() < 8; if (!h && !e) return null; let y = a.getFullYear() - (h ? 1 : 0); const f = y => h ? [new Date(y, 11, 19), new Date(y + 1, 0, 3)] : [new Date(y, 6, 1), new Date(y, 7, 31)]; while (f(y)[1] < a) y++; return rend(f(y), h ? 'vacances de Noël' : 'vacances d’été', /^(?:av|ap|des)/.test(x[1]) ? x[1] : ''); })
+      || E(AVP + "(?:(debut|mi|fin|courant)[- ](?:de |d')?)?(?:(?:l')?(20\\d\\d)|(?:l'|de l'|cette )?annee( prochaine|-ci)?)(?!\\s*(?:€|euros|km|m\\b))", x => {
+        if (!x[1] && !x[3] && !/^(?:en|dans|courant)/.test(x[2] || '') && !/^(?:cette annee|l'annee prochaine)/.test(x[0]) || TENU.test(n)) return null; let y = +x[4] || a.getFullYear() + (x[5] === ' prochaine' ? 1 : 0); const p = x[3], f = y => p === 'debut' ? [new Date(y, 0, 1), new Date(y, 2, 31)] : p === 'fin' ? [new Date(y, 9, 1), new Date(y, 11, 31)] : p === 'mi' ? [new Date(y, 4, 1), new Date(y, 7, 31)] : [new Date(y, 0, 1), new Date(y, 11, 31)]; if (!x[4] && f(y)[1] < a) y++; if (f(y)[1] < a) return null;
+        return rend(f(y), (p === 'debut' ? 'début ' : p === 'mi' ? 'mi-' : p === 'fin' ? 'fin ' : '') + y, x[1]); })
+      // un mois entier : « en janvier », « courant mars », « le mois prochain ». « Poser ma semaine en mars » : là, le mois appartient à la chose
+      || E("(?:(avant|avt|d'ici|apres|des|a partir d[eu]|pas avant) (?:le |la )?|(?:(?:en|courant|sur|pour|pendant|durant)(?: le)?|au|dans le|le) )?" + MX, x => {
+        if (!x[2] && !x[4] || /^(?:av|d')/.test(x[1] || '') && x[2]) return null; if (x[2] && !x[1] && !/^(?:en|courant|au mois|dans le mois|pendant|durant|pour|sur)/.test(x[0]) && !/prochain/.test(x[0])) return null; if (TENU.test(n) || /\d\s*$/.test(n.slice(0, m.index))) return null;
+        const M = mois(x[2], x[3], x[4]), b = pose(M, (y, mo) => [new Date(y, mo, 1), new Date(y, mo + 1, 0)]); return seulFin() ? pourQuoi(rend(b, nomMois(M), x[1])) : null; })
+      // les fêtes qui bougent
+      || E("(?:(avant|pour|apres|a|au|le|la|des) )(?:le |la |les )?(lundi de paques|paques|(?:jeudi de l')?ascension|(?:lundi de )?pentecote|fete des meres|fete des peres|epiphanie|chandeleur)", x => {
+        const f = y => { const p = paques(y), z = x[2]; if (z === 'paques') return p; if (/lundi de paques/.test(z)) return plus(p, 1); if (/ascension/.test(z)) return plus(p, 39); if (/pentecote/.test(z)) return plus(p, /lundi/.test(z) ? 50 : 49); if (z === 'epiphanie') return new Date(y, 0, 6); if (z === 'chandeleur') return new Date(y, 1, 2);
+          if (/peres/.test(z)) { const d = new Date(y, 5, 1); return plus(d, (7 - d.getDay()) % 7 + 14); } const d = new Date(y, 4, 31), e = plus(d, -d.getDay()); return iso(e) === iso(plus(p, 49)) ? plus(e, 7) : e; };
+        let d = f(a.getFullYear()); if (d < a) d = f(a.getFullYear() + 1); return pourQuoi(rend(un(d), '', /^(?:av|ap|des)/.test(x[1]) ? x[1] : '')); })
+      // « à partir du 4 », « après mardi », « dès lundi » : la même date, sans fin
+      || E("(a partir d[eu']|a compter d[eu]|des|apres(?!-| ?demain)|pas avant)(?!-) ?(?=(?:le |la |les |l')?(.+))", x => { const deb = m.index, lg = m[0].length, suite = n.slice(deb + lg), av = x[1], le = /d[u]$/.test(av); let dec = le ? 3 : 0, y = jour(le ? 'le ' + suite : suite, now); if (!y) { y = jour('a ' + suite.trim(), now); dec = 2 - (suite.length - suite.trimStart().length); } m = x; if (!y || n.slice(deb + lg, deb + lg + y.a).trim() && !/d[u]$/.test(av) || y.a > 3 || y.du || y.dit && !/week/.test(y.dit)) return null;
+        const d = /^(?:ap|pas?se)/.test(av) ? plus(de(y.j, '12:00'), 1) : de(y.j, '12:00'); return { a: deb, b: deb + lg + y.b - dec, j: iso(d), du: iso(d), des: 1 }; });
+  }
+  const TENU = /^(?:poser|reserver|preparer|organiser|prevoir|planifier|louer|budgeter|chercher|trouver|regarder|comparer)(?![\w-])/;
   function jour(n, now) {
+    const lu = periode(n, now); if (lu) return lu;
     const a = auj(now), civil = new Date(now.getFullYear(), now.getMonth(), now.getDate()); let m;
     const essai = (r, f) => { const x = new RegExp('(?<![\\w-])' + r + '(?![\\w-])').exec(n); return x && (m = x, f(x)); };
     const ok = (d, mot, x) => d && ({ a: m.index, b: m.index + m[0].length, j: iso(d), avant: /^av/.test(mot || ''), dici: !!mot && !/^(av|p)/.test(mot), ...x });
@@ -34,7 +106,7 @@ const Quand = (() => {
       // un mois sans jour, seulement comme limite : « avant mars », « d'ici fin janvier ». « En mars » fait souvent partie de la chose (« poser ma semaine en mars »)
       || essai("(avant|avt|d'ici)\\s+(?:(?:la |le )?(debut|mi|fin)[ -](?:de )?)?(" + nm + ")(?:\\s+(20\\d\\d))?", x => { const mo = DEBUTS.findIndex(p => x[3].startsWith(p)), t = x[1][0] === 'a' ? 'avant' : "d'ici", an = +x[4] || 0; if (x[2] !== 'fin') return ok(futur(mo, x[2] === 'mi' ? 15 : 1, an), t); const y = an || a.getFullYear() + (new Date(a.getFullYear(), mo + 1, 0) < a ? 1 : 0); return ok(new Date(y, mo + 1, 0), t); })
       || essai(av + '(?:le\\s+)?(?:' + nj + ')\\s+(\\d{1,2})(?!\\s*(?:h|:|min|euro|€))', x => ok(moisOu(a, +x[2]), x[1]))
-      || essai(av + "(?:a\\s+|le\\s+|la\\s+)?(noel|reveillon|nouvel an|jour de l'an|saint[- ]valentin|halloween|toussaint)", x => x[1] || /^(a|le|la) /.test(x[0]) ? ok(futur(...{ n: [11, 25], r: [11, 24], u: [11, 31], j: [0, 1], s: [1, 14], h: [9, 31], t: [10, 1] }[x[2] === 'nouvel an' ? 'u' : x[2][0]]), x[1]) : null)
+      || essai(av + "(?:a\\s+|le\\s+|la\\s+|au\\s+)?(noel|reveillon|nouvel an|jour de l'an|saint[- ]valentin|halloween|toussaint)", x => x[1] || /^(a|le|la|au) /.test(x[0]) ? ok(futur(...{ n: [11, 25], r: [11, 24], u: [11, 31], j: [0, 1], s: [1, 14], h: [9, 31], t: [10, 1] }[x[2] === 'nouvel an' ? 'u' : x[2][0]]), x[1]) : null)
       || essai(av + 'apres[- ]demain' + pa, x => ok(plus(a, 2), x[1], partie(x[2])))
       || essai(av + 'demain' + pa, x => ok(plus(a, 1), x[1], partie(x[2])))
       || essai(av + '(?:le\\s+|ce\\s+)?(' + nj + ')(?:\\s+(prochain|en huit))?' + pa, x => { let k = (JOURS.indexOf(x[2]) - a.getDay() + 7) % 7 || 7; if (x[3] === 'en huit') k += 7; return ok(plus(a, k), x[1], partie(x[4])); })
@@ -42,7 +114,7 @@ const Quand = (() => {
       || essai(av + '(?:ce |le )?(?:week-?end|we)(?: prochain)?', x => { const s = a.getDay() === 0 ? 0 : 7 - a.getDay(); return x[1] === 'avant' ? ok(plus(a, s - 1 > 0 ? s - 1 : 6), 'avant') : ok(plus(a, s), null, { dit: 'week-end' }); })
       || essai("(?:avant la |d'ici la |en |a la )?fin de (?:la )?semaine|cette semaine|dans la semaine", () => ok(plus(a, (7 - a.getDay()) % 7), "d'ici"))
       || essai(av + '(?:la )?semaine prochaine', x => ok(plus(a, ((1 - a.getDay() + 7) % 7 || 7) + (x[1] === 'avant' ? 0 : 6)), x[1] === 'avant' ? 'avant' : "d'ici"))
-      || essai("(?:avant |d'ici |pour |a )?(?:la )?fin (?:du|de) mois|ce mois(?:[- ]ci)?|dans le mois", () => ok(new Date(a.getFullYear(), a.getMonth() + 1, 0), "d'ici"))
+      || essai("(?:avant |d'ici |pour |a |en )?(?:la )?fin (?:du|de) mois|ce mois(?:[- ]ci)?|dans le mois", () => ok(new Date(a.getFullYear(), a.getMonth() + 1, 0), "d'ici"))
       || essai(av + '(?:le|au)\\s+(\\d{1,2})(?:er)?(?!\\s*(?:h|:|/|,\\d|%|euro|€|min|eme|e\\b|rue|bis))', x => ok(moisOu(a, +x[2]), x[1]));
   }
   const moisOu = (a, jo) => { if (jo < 1 || jo > 31) return null; for (let k = 0; k < 4; k++) { const d = new Date(a.getFullYear(), a.getMonth() + k, jo); if (d.getDate() === jo && d >= a) return d; } return null; };
@@ -156,7 +228,10 @@ const Quand = (() => {
   const direJour = (t, now) => !t.q ? 'sans date' : dire(t.r && t.r.jours === 1 && t.q.dit ? { j: t.q.j } : t.q, now);
   // la vue des dates : le jour en titre, et sous la tâche seulement ce que le titre ne dit pas
   const direDate = (j, now) => { const d = de(j, '12:00'), k = ecart(j, now); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : JOURS[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()] + (Math.abs(k) > 330 ? ' ' + d.getFullYear() : ''); };
+  // où ça se range dans la vue des dates : une période, à son premier jour, sous son nom
+  const rangee = (q, now) => { const a = iso(auj(now)), d = q.du ? q.du < a && q.j >= a ? a : q.du : q.j; return { k: d + (q.du ? d === a ? '2' : '0' : '1'), nom: q.du ? dire(q, now) : direDate(q.j, now) }; };
   function direDedans(t) {
+    if (t.q.du) return '';
     const q = t.q, h = q.h && !q.dit ? lh(q.h) : ''; if (t.r && !t.r.hj && !t.r.fois) return direRegle(t.r, q.dit === 'heure' ? null : q.dit, h);
     return q.avant && h ? 'avant ' + h : (q.avant || q.dici) && !h ? 'au plus tard' : h || (q.dit && q.dit !== 'heure' ? q.dit : '');
   }
@@ -178,25 +253,27 @@ const Quand = (() => {
 
   // « appeler papi, sans date », « gourde, je sais pas » : la personne a répondu qu'il n'y a pas de jour
   const SANS = /(?<!\bque)[\s,.]+(?:sans date|pas de date|aucune date|peu importe(?: quand)?|je (?:ne )?sais pas(?: quand)?|on verra|quand je (?:peux|veux)|un jour|un de ces jours|pas presse|rien ne presse|ca peut attendre)[\s.!]*$/;
-  const direPreuve = (t, now) => t.r && (t.r.hj || t.r.fois) && t.q ? direRegle(t.r, null, !t.r.hj && t.q.h && !t.q.dit ? lh(t.q.h) : t.r.jours ? '' : t.q.dit) : direTout(t, now); // au-dessus de la bulle : toute la règle
+  const direPreuve = (t, now) => t.r && (t.r.hj || t.r.fois) && t.q ? direRegle(t.r, null, !t.r.hj && t.q.h && !t.q.dit ? lh(t.q.h) : t.r.jours ? '' : t.q.dit) : precis(direTout(t, now), t, now); // au-dessus de la bulle : toute la règle
+  // la nuit, « demain » prête à confusion : on dit lequel
+  const precis = (x, t, now) => now.getHours() < 5 && t.q && !t.r ? x.replace(/^demain/, () => 'demain ' + JOURS[de(t.q.j, '12:00').getDay()] + ' ' + de(t.q.j, '12:00').getDate()) : x;
   function lireMoment(phrase, now) {
-    const s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[\s\u00a0\u202f]+/g, ' ').trim(), x = repete(sans(s));
+    const s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[\s\u00a0\u202f]+/g, ' ').trim(), x = !REVIENT.test(sans(s)) && periode(sans(s), now) ? null : repete(sans(s));
     if (!x) return lireUne(phrase, now);
     let reste = propre((s.slice(0, x.a) + ' ' + s.slice(x.b)).replace(/[\s,]*(?:etc\.*|et cetera|ainsi de suite)\s*$/i, '')); const r = x.r, a = auj(now); let m;
     if (!r.fois && (m = new RegExp("(?<![\\w-])(?:pendant|durant) (" + nn + ') (jour|semaine|mois)s?(?![\\w-])').exec(sans(reste)))) { const k = nb(m[1]); r.fin = iso(m[2] === 'mois' ? plus(new Date(a.getFullYear(), a.getMonth() + k, a.getDate()), -1) : plus(a, k * (m[2] === 'semaine' ? 7 : 1) - 1)); reste = propre(reste.slice(0, m.index) + ' ' + reste.slice(m.index + m[0].length)); }
     else if (!r.fois && (m = /(?<![\w-])(?:jusqu'au|jusqu'a|jusqu'en) .+$/.exec(sans(reste)))) { const f = jour(sans(reste).slice(m.index).replace(/^jusqu'a (?=le )/, 'jusqu\'au '), now); if (f) { r.fin = f.j; reste = propre(reste.slice(0, m.index + f.a) + ' ' + reste.slice(m.index + f.b)); } }
     const lu = reste ? lireUne(reste, now) : { mot: '', q: null, seul: true }, q = { ...(lu.q || {}) }; if (x.h && !q.h) q.h = x.h;
-    delete q.avant; delete q.dici; if (x.partie) { const p = partie(x.partie.replace(/s$/, '')); if (p.h && !q.h) { q.h = p.h; q.dit = p.dit; } else if (/nuit/.test(x.partie) && !q.h) { q.h = '23:00'; } }
+    delete q.avant; delete q.dici; const debut = q.des && q.du; if (q.du) { q.j = q.du; delete q.du; delete q.nom; delete q.des; } if (x.partie) { const p = partie(x.partie.replace(/s$/, '')); if (p.h && !q.h) { q.h = p.h; q.dit = p.dit; } else if (/nuit/.test(x.partie) && !q.h) { q.h = '23:00'; } }
     const dite = lu.q && !lu.heureSeule; // « tous les mois à partir du 5 », « chaque année le 14 mars »
     if (dite && r.mois) r.le = +q.j.slice(8); if (dite && r.ans) r.le = q.j.slice(5);
-    let d = dite && !r.sem && !r.rang ? de(q.j, '00:00') : depuis(r, a);
+    let d = dite && !r.sem && !r.rang ? de(q.j, '00:00') : depuis(r, debut && debut > iso(a) ? de(debut, '00:00') : a);
     if (r.hj) { for (let k = 0; k < 8; k++) { const h = r.hj[d.getDay()]; if (h && +de(iso(d), h) < +now) { d = depuis(r, plus(d, 1)); continue; } delete q.dit; if (h) q.h = h; else delete q.h; break; } }
     if (!r.hj && !dite && q.h && !q.dit && +de(iso(d), q.h) < +now) d = r.jours ? plus(d, 1) : depuis(r, plus(d, 1)); // l'heure d'aujourd'hui est passée
     q.j = iso(d);
     return { mot: lu.mot.replace(/\s+(?:a partir|à partir)(?: du| de)?$/i, ''), q, r, seul: !reste || !!lu.seul };
   }
   function lireUne(phrase, now) {
-    let s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[\s\u00a0\u202f]+/g, ' ').trim(), n = sans(s);
+    let s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[\s\u00a0\u202f]+/g, ' ').trim().replace(/(?<![\wà-ÿ-])(?:aux alentours du|autour du|aux environs du|environ le|dans les environs du)(?= \d)/i, 'le').replace(/(?<![\wà-ÿ-])premier (?=janvier|février|mars|avril|mai |mai$|juin|juillet|août|septembre|octobre|novembre|décembre)/i, '1er '), n = sans(s);
     const rien = { mot: s.replace(/'/g, '’'), q: null };
     if (REVIENT.test(n)) return { ...rien, revient: 1 };
     const non = SANS.exec(n); if (non && non.index) return { mot: propre(s.slice(0, non.index)).replace(/'/g, '’'), q: null, sans: 1 };
@@ -211,7 +288,7 @@ const Quand = (() => {
     const deqq = x => /(?:^|\s)(?:de|du|des|d')\s?$/.test(n.slice(0, x.a));
     const tient = x => deqq(x) || /(?<![\w-])(?:ferme|fermee?|ferment|ouvre|part|arrive|commence)\s$/.test(n.slice(0, x.a)) || (/(?<![\w-])(?:voir|demander|parler|savoir)(?![\w-])/.test(n) && /^pour/.test(n.slice(x.a))) || (DIRE.test(n) && /\b(?:que|qu')/.test(n.slice(n.search(DIRE), x.a)));
     j = jour(n, now); if (j && deqq(j) && DIRE.test(n)) return rien; // « le papier de mardi » : c'est souvent mardi dernier
-    if (j) { if (tient(j)) garde = true; else coupes.push(j); }
+    if (j) { if (tient(j) || j.reste) garde = true; else coupes.push(j); }
     const reste = j ? n.slice(0, j.a) + ' '.repeat(j.b - j.a) + n.slice(j.b) : n;
     h = heure(reste); if (h) { if (tient(h)) garde = true; else coupes.push(h); }
     if (!j && !h) return rien;
@@ -220,6 +297,7 @@ const Quand = (() => {
     if (!q.j) { const d = de(iso(now), q.h); q.j = iso(+d < +now - 30 * 6e4 ? plus(now, 1) : now); }
     if (!h && j.dit) { q.dit = j.dit; if (j.ce) q.ce = 1; }
     if (j && j.avant || h && h.avant || garde) q.avant = 1; else if (j && j.dici && !h) q.dici = 1;
+    if (j && j.du) { if (q.avant) q.j = j.du; else { q.du = j.du; if (j.des) q.des = 1; else if (h) { q.j = j.du; delete q.du; } else q.nom = j.nom; } }
     const mot = propre(propre(s).replace(/[\s,]+(?:et )?(?:c'est|ce sera|ça sera|c'était|disons|plutôt|euh|en fait)$/i, ''));
     return { mot: (mot || rien.mot).replace(/'/g, '’'), q: q, heureSeule: !j, seul: !mot };
   }
@@ -268,7 +346,7 @@ const Quand = (() => {
     const heureDe = x => { if (!x) return MATIN; const lu = lireMoment(/^(?:a|vers) /.test(x) ? x : 'a ' + x, now), y = lu.q && lu.seul ? lu : lireMoment(x, now); return y.q && y.seul && y.heureSeule ? y.q.dit ? HEURES[y.q.dit] || MATIN : y.q.h : null; };
     if ((m = new RegExp("^(?:(la veille)|(le jour meme)|(" + nn + ") (jour|semaine)s? avant)(?:,? (.+))?$").exec(n))) { const h = a_ && heureDe(m[5]); return h ? { j: iso(plus(de(a_, '12:00'), m[1] ? -1 : m[2] ? 0 : -nb(m[3]) * (m[4] === 'semaine' ? 7 : 1))), h } : null; }
     if ((m = new RegExp("^(?:(une demi[- ]heure)|(un quart d'heure)|(" + nn + ") ?(min|mn|minutes?|h|heures?)) avant$").exec(n))) { if (!a_ || !q.h || q.dit) return null; const d = new Date(+de(a_, q.h) - 6e4 * (m[1] ? 30 : m[2] ? 15 : nb(m[3]) * (m[4][0] === 'h' ? 60 : 1))); return { j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }; }
-    for (const x of [n, 'a ' + n]) { const lu = lireMoment(x, now); if (lu.q && lu.seul && !lu.r) return { j: lu.heureSeule && a_ ? a_ : lu.q.j, h: lu.q.dit ? HEURES[lu.q.dit] || MATIN : lu.q.h || MATIN }; } return null;
+    for (const x of [n, 'a ' + n]) { const lu = lireMoment(x, now); if (lu.q && lu.seul && !lu.r) return { j: lu.heureSeule && a_ ? a_ : lu.q.du || lu.q.j, h: lu.q.dit ? HEURES[lu.q.dit] || MATIN : lu.q.h || MATIN }; } return null;
   }
   const PUIS = /^(.*\S)[\s,;:(–-]+(?:et |avec )?(?:(?:mets|mettre|ajoute) )?(?:un )?(?:rappel(?![\w-])|rappelle[- ]moi|previens[- ]moi)\s*:?\s+(.+)$/, PAS_PUIS = /(?:^|\s)(?:faire|envoyer|mettre|prendre|programmer|prevoir|vaccin|dose|un|le|mon|son|ce|du)$/;
   function lire(phrase, now) {
@@ -323,10 +401,12 @@ const Quand = (() => {
   }
 
   // l'instant où ce sera trop tard
-  const fin = q => q.avant && !q.h ? +de(q.j, '00:00') + 5 * H : +de(q.j, q.h) + (q.h ? 0 : 5 * H);
+  const fin = q => q.des ? +de(q.du, '00:00') : q.avant && !q.h ? +de(q.j, '00:00') : +de(q.j, q.h); // une journée finit à minuit
   const lh = h => { const [a, b] = h.split(':').map(Number); return a === 12 && !b ? 'midi' : a === 23 && b === 59 ? 'minuit' : a + ' h' + (b ? ' ' + p2(b) : ''); };
   function dire(q, now) {
     const k = ecart(q.j, now), d = de(q.j, '12:00');
+    if (q.des) return 'à partir ' + (k === 1 ? 'de demain' : k > 1 && k < 7 ? 'de ' + JOURS[d.getDay()] : 'du ' + jm(d));
+    if (q.nom && k >= 0) { const a = auj(now), l = lundi(a); return q.j === iso(plus(de(q.du, '12:00'), 6)) && de(q.du, '12:00').getDay() === 1 ? q.du === iso(l) ? 'cette semaine' : q.du === iso(plus(l, 7)) ? 'semaine prochaine' : q.nom : q.nom; }
     let j = k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : k === -1 ? 'hier' : k > 1 && k < 7 ? JOURS[d.getDay()] : k < 0 && k > -7 ? JOURS[d.getDay()] : (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()];
     if (q.dit === 'week-end' && k >= 0 && k < 7) return 'ce week-end';
     const tard = fin(q) < +now;
@@ -343,13 +423,15 @@ const Quand = (() => {
   // « ce jour-là » (une réunion, une heure précise) ou « jusqu'à ce jour-là » (tout le reste). Dans le doute, faisable avant.
   const RDV = /(?<![\w-])(?:reunion|reu|rdv|rendez-vous|entretien|dentiste|docteur|medecin|ophtalmo|kine|train|avion|bus|vol|concert|mariage|match|examen|partiel|anniv(?:ersaire)?|soiree|fete|poubelles?|poubeles?)(?![\w-])/;
   const AVANT = /^(?:prendre|reprendre|preparer|acheter|racheter|trouver|reserver|annuler|decaler|confirmer|appeler|rappeler|payer|imprimer|chercher|commander|envoyer|cadeau)(?![\w-])/;
-  const ceJour = t => { const q = t.q, n = sans(t.mot); return !q.avant && !q.dici && (!!q.h && !q.dit || RDV.test(n) && !AVANT.test(n)); };
+  const ceJour = t => { const q = t.q, n = sans(t.mot); return !q.du && !q.avant && !q.dici && (!!q.h && !q.dit || RDV.test(n) && !AVANT.test(n)); };
   // 1 : aujourd'hui, 2 : faisable et ça a une fin, 3 : faisable et sans fin, 4 : pas encore
   function groupe(t, now) {
     if (!t.q) return t.imp ? 2 : 3; // important et sans date : juste après aujourd'hui, avant le reste de la semaine
-    const k = ecart(t.q.j, now), dernier = fin(t.q) <= +plus(auj(now), 1) + 5 * H;
+    // un moment qui dure : à venir tant qu'il n'a pas commencé, sauf s'il est tout proche ; s'il est long, il ne presse pas
+    if (t.q.du) { const d = ecart(t.q.du, now), f = ecart(t.q.j, now); if (t.q.des || f > 8) return d > 0 ? 4 : t.imp ? 2 : 3; }
+    const k = ecart(t.q.j, now), dernier = fin(t.q) <= +plus(auj(now), 1);
     const bientot = t.q.h && fin(t.q) - now < 12 * H || t.q.ce && t.q.j <= iso(now);
-    return k <= 0 || dernier || bientot ? 1 : t.r ? 4 : !ceJour(t) && k < (t.q.dici ? 9 : 7) ? 2 : 4;
+    return k <= 0 || dernier || bientot ? 1 : t.r ? 4 : !ceJour(t) && k < (t.q.dici || t.q.du ? 9 : 7) ? 2 : 4;
   }
   // parmi les « sans fin », celles dont on ne sait rien passent avant celles où la personne a dit « pas de date »
   function trier(l, now) {
@@ -486,7 +568,7 @@ const Quand = (() => {
     }
     if (q && q.avant) return de(iso(plus(de(q.j, '12:00'), -1)), MATIN);
     if (!demande) return null;
-    if (!q) return de(iso(plus(auj(new Date(t.depuis || now)), 1)), MATIN); // le lendemain du jour où on l'a demandé
+    if (!q) return de(iso(plus(auj(new Date(t.depuis || now)), 1)), MATIN); if (q.du) return de(q.du, MATIN); // le lendemain du jour où on l'a demandé
     if (q.dit === 'week-end') return de(iso(plus(de(q.j, '12:00'), -1)), '10:00');
     if (q.dit && HEURES[q.dit]) return de(q.j, HEURES[q.dit]);
     if (q.h) return new Date(+de(q.j, q.h) - H);
@@ -502,5 +584,5 @@ const Quand = (() => {
     return new Date(t.fixe);
   }
   const direRappel = (d, now) => { const x = dire({ j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }, now); return 'rappel ' + (/^\d+ h|^mi/.test(x) ? 'à ' : '') + x; };
-  return { regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
+  return { regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
 })();

@@ -77,7 +77,7 @@
       if (regle) { bo.innerHTML = BOUCLE; bo.append(t.r ? Quand.direRegle(t.r, t.q && t.q.dit) : 'une seule fois'); bo.setAttribute('aria-pressed', !!t.r); }
       ct.textContent = r ? rappelCourt(r, n) : 'rappel'; cl.classList.toggle('oui', !!r); cb.setAttribute('aria-label', r ? 'couper le rappel' : 'mettre un rappel'); cb.setAttribute('aria-pressed', !!r); qd.setAttribute('aria-label', r ? Quand.direRappel(r, n) + ', changer' : 'choisir le jour et l’heure du rappel');
       if (document.activeElement !== qd) qd.value = DATEH(r || propose(n));
-      if (document.activeElement !== jour) jour.value = t.q ? t.q.j : ''; };
+      if (document.activeElement !== jour) jour.value = t.q ? t.q.du || t.q.j : ''; };
     date();
     const g = dates ? 2 : Quand.groupe(t, now);
     const voir = () => { li.className = (t.fait ? 'fait' : g === 1 ? 'proche' : g === 4 ? 'loin' : '') + (neuve ? ' neuve' : '') + (saut ? ' saut' : '') + (montrees(t) ? ' dep' : ''); b.setAttribute('aria-checked', !!t.fait); jour.disabled = !!t.fait; date(); };
@@ -126,11 +126,13 @@
       const jeter = () => { const k = t.sous.indexOf(x); if (k < 0) return; t.sous.splice(k, 1); if (!t.sous.length) delete t.sous; garder(); date(); la() ? etapes(!!champ && document.activeElement === champ) : r.remove(); revenirSur('supprimé', t, () => { (t.sous ||= []).splice(k, 0, x); if (la()) { date(); etapes(); } }); };
       c.onclick = faire; glisser(r, { libre: () => !p.hasAttribute('contenteditable') && (la() || !ouverte), faire, jeter });
       p.onclick = e => { if (!la()) { if (e) e.stopPropagation(); ouverte ? fermer() : ouvrir(); return; } if (p.hasAttribute('contenteditable')) return; ecrit(); s.textContent = t.mot; p.setAttribute('contenteditable', 'true'); p.focus(); const g = document.createRange(), y = getSelection(); g.selectNodeContents(p); g.collapse(false); y.removeAllRanges(); y.addRange(g); };
-      p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (p.hasAttribute('contenteditable')) { p.blur(); if (champ) champ.focus(); } else p.onclick(); } };
+      p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (p.hasAttribute('contenteditable')) p.blur(); else p.onclick(); } };
       p.onpaste = s.onpaste; p.onblur = () => { if (!p.hasAttribute('contenteditable')) return; p.removeAttribute('contenteditable'); const m = p.textContent.trim().replace(/\s+/g, ' '); if (!m) jeter(); else { x.m = p.textContent = m; garderEtapes(); } };
       return r;
     }
     re.onclick = e => { if (ouverte) return; e.stopPropagation(); t.dep = !montrees(t); if (!t.dep) delete t.dep; garder(); vue = ''; montrer(); };
+
+    rg.addEventListener('click', () => { if (la()) { ecrit(); s.textContent = t.mot; range(); } }, true); cb.addEventListener('click', () => { if (la()) { ecrit(); s.textContent = t.mot; range(); } }, true);
 
     ev.onclick = async e => { e.stopPropagation(); ecrit(); s.textContent = t.mot; ajouter(); const x = await Dehors.envoyer(t, new Date()); garder(); if (x) annoncer({ envoyé: 'envoyé', copié: 'copié, à coller dans un message', refusé: 'ce téléphone ne laisse pas copier' }[x]); };
     // la cloche : couper le rappel, ou en demander un
@@ -160,7 +162,7 @@
     im.onclick = e => { e.stopPropagation(); t.imp = !t.imp; delete t.rang; garder(); date(); };
     // toucher le texte le corrige
     const corriger = () => {
-      ouvrir(); if (!la() || s.hasAttribute('contenteditable')) return;
+      if (!la()) return ouvrir(); if (s.hasAttribute('contenteditable')) return;
       s.setAttribute('contenteditable', 'true'); s.setAttribute('role', 'textbox'); s.focus();
       const r = document.createRange(), y = getSelection(); r.selectNodeContents(s); r.collapse(false); y.removeAllRanges(); y.addRange(r);
     };
@@ -173,7 +175,7 @@
     };
     s.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s+/g, ' ')); };
     function ecrit() {
-      if (!s.hasAttribute('contenteditable')) return; s.removeAttribute('contenteditable'); s.setAttribute('role', 'button');
+      if (!s.hasAttribute('contenteditable')) return; s.blur(); s.removeAttribute('contenteditable'); s.setAttribute('role', 'button');
       const m = s.textContent.trim().replace(/\s+/g, ' '); if (!m || m === t.mot) return;
       const co = Quand.couper(m, new Date()), lu = co.length === 1 && co[0].sous ? co[0] : Quand.lire(m, new Date()); t.mot = lu.mot; if (lu.sous) t.sous = [...(t.sous || []), ...lu.sous.map(m => ({ m, f: 0 }))];
       const avant = t.q; if (lu.q) { t.q = lu.heureSeule && t.q && !lu.r ? { ...lu.q, j: t.q.j } : lu.q; if (lu.r) { t.r = lu.r; delete t.rAvant; } } // « 10 h » ajouté à « lundi » reste lundi
@@ -274,6 +276,18 @@
   function oublier() { clearTimeout(oubli); jetee = null; $('annuler').hidden = true; }
   $('annuler').onclick = e => { e.stopPropagation(); if (!jetee) return; const { t, retour } = jetee; oublier(); retour(); garder(); vue = ''; montrer(t); };
   function fermer() { if (!ouverte) return; const o = ouverte; ouverte = null; o.fini(); $('liste').classList.remove('eteint'); vue = ''; montrer(); if (S.taches.includes(o.t) && !o.t.fait) recu(o.t); }
+  // Toucher ou faire défiler la liste, c'est qu'on n'écrit plus : le clavier se ferme, ce qui est écrit reste dans la bulle.
+  const range = () => { const x = document.activeElement; if (x && x !== document.body && /^(?:text|)$/.test(x.type || '')) x.blur(); };
+  { let y0 = null; const dehors = e => document.activeElement === mot && !lecon && !e.target.closest('#bulle, #annuler' + (encours ? ', #dessus' : ''));
+    document.addEventListener('touchstart', e => { y0 = dehors(e) ? e.touches[0].clientY : null; }, { capture: true, passive: true });
+    document.addEventListener('touchmove', e => { if (y0 !== null && Math.abs(e.touches[0].clientY - y0) > 12) { y0 = null; range(); } }, { capture: true, passive: true });
+    document.addEventListener('touchend', () => { if (y0 !== null) { y0 = null; range(); } }, { capture: true, passive: true }); }
+  // La barre d'Apple au-dessus du clavier ne s'enlève pas depuis une page. Ses flèches sautaient d'un champ à l'autre, jusque dans les dates : sans autre champ où aller, elles s'éteignent.
+  if (matchMedia('(pointer: coarse)').matches) {
+    const champs = v => { for (const x of document.querySelectorAll('input, textarea')) if (x !== document.activeElement) x.tabIndex = v; };
+    document.addEventListener('focusin', e => { if (/^text/.test(e.target.type || '') || e.target.isContentEditable) champs(-1); });
+    document.addEventListener('focusout', () => champs(0));
+  }
   // une note est ouverte : toucher n'importe où ailleurs la referme, et c'est tout. Ce qu'il y a sous le doigt ne réagit pas ; faire défiler reste possible.
   { const ailleurs = e => ouverte && !(e.target.closest && e.target.closest('#annuler, #alerte, #bulle' + (encours ? ', #moment' : ''))) && e.target.isConnected && !ouverte.li.contains(e.target), poser = () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); fermer(); };
     let doigt = null;
@@ -304,7 +318,7 @@
   // les listes : groupées sur une ligne, ou dépliées, chaque chose avec son rond. Le signe n'est là que s'il y a une liste.
   // Les dates : rien que les jours où quelque chose est prévu, dans l'ordre. Tous les lieux, toutes les énergies : c'est pour voir venir, pas pour faire maintenant.
   let dates = false;
-  const datees = () => S.taches.filter(t => t.q && !partie(t));
+  const datees = () => S.taches.filter(t => t.q && !partie(t) && !(t.q.des && t.q.du <= Quand.iso(Quand.auj(new Date()))));
   function voirDates(oui) {
     if (oui === dates) return; fermer(); if (oui && cherche) chercher(false); dates = oui; mot.blur(); vue = ''; montrer(); $('liste').scrollTop = 0;
   }
@@ -314,11 +328,11 @@
     $('dates').classList.toggle('choisi', dates); $('dates').setAttribute('aria-label', dates ? 'revenir à la liste' : 'les dates'); $('appli').classList.toggle('dates', dates);
   }
   function montrer(neuve) {
-    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? Quand.trier(datees(), now).sort((a, b) => a.q.j < b.q.j ? -1 : a.q.j > b.q.j ? 1 : (a.q.h || '99').localeCompare(b.q.h || '99')) : q ? Quand.trier(S.taches.filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(S.taches.filter(t => ici(t) && !partie(t)), now).map((t, i) => [accord(t), i, t]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), now), g = l.map(t => dates ? t.q.j : q ? !!t.fait : accord(t) + '.' + Quand.groupe(t, now)); if (tenue) return;
+    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? Quand.trier(datees(), now).map(t => [Quand.rangee(t.q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99')).map(x => x[1]) : q ? Quand.trier(S.taches.filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(S.taches.filter(t => ici(t) && !partie(t)), now).map((t, i) => [accord(t), i, t]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), now), g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(t.q, now)) : q ? !!t.fait : accord(t) + '.' + Quand.groupe(t, now)); if (tenue) return;
     const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, restes(t), montrees(t), dates]).concat(S.taches.length ? [] : [''], q || ''));
     if (v === vue || ouverte) return; vue = v;
     const ou = {}; for (const x of $('liste').children) ou[x.dataset.le] = x.offsetTop;
-    let la; $('liste').replaceChildren(...l.flatMap((t, i) => { const x = ligne(t, now, t === neuve, !dates && i && g[i] !== g[i - 1]); if (t === neuve) la = x; if (!dates || i && g[i] === g[i - 1]) return [x]; const y = document.createElement('li'); y.className = 'jourtitre'; y.dataset.le = 'j' + t.q.j; y.textContent = Quand.direDate(t.q.j, now); return [y, x]; })); vide(l.length);
+    let la; $('liste').replaceChildren(...l.flatMap((t, i) => { const x = ligne(t, now, t === neuve, !dates && i && g[i] !== g[i - 1]); if (t === neuve) la = x; if (!dates || i && g[i] === g[i - 1]) return [x]; const y = document.createElement('li'); y.className = 'jourtitre'; y.dataset.le = 'j' + g[i]; y.textContent = Quand.rangee(t.q, now).nom; return [y, x]; })); vide(l.length);
     // chaque tâche glisse de son ancienne place à la nouvelle : on voit où elle part
     if (!calme) for (const x of $('liste').children) { const y = ou[x.dataset.le] - x.offsetTop; if (isNaN(y) && x !== la) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); if (y) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,.72,.2,1)' }); }
     if (la) la.scrollIntoView({ block: 'nearest' });
@@ -529,9 +543,9 @@
   $('bulle').addEventListener('pointerdown', taire, true); $('moment').addEventListener('pointerdown', taire, true);
   mot.oninput = () => { taire(); clearTimeout(souffle); $('lu').classList.remove('souffle'); if (jetee) oublier(); if (!cherche) S.brouillon = mot.value; garder(); pret(); if (cherche) montrer(); };
   $('bulle').onsubmit = e => {
-    e.preventDefault();
+    e.preventDefault(); mot.blur(); // noté : le clavier s'en va, la liste se voit
     const m = mot.value.trim().replace(/\s+/g, ' ');
-    if (!m || cherche) { mot.blur(); return; }
+    if (!m || cherche) return;
     // « demain » tout seul, ou « non, vendredi » : on corrige ce qu'on vient de noter
     const qui = derniere, r = qui && !qui.fait && S.taches.includes(qui) ? repond(m, qui, new Date()) : null;
     if (r) {

@@ -5,7 +5,7 @@ const Dehors = (() => {
   const jour = /^\d{4}-\d\d-\d\d$/, heure = /^\d\d:\d\d$/, mot = (x, n = 500) => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, n) : '';
   function tache(x) {
     const m = x && mot(x.mot); if (!m) return null; const t = { mot: m, dit: mot(x.dit) || m, q: null, r: null, le: Number.isFinite(x.le) ? x.le : Date.now(), fait: Number.isFinite(x.fait) && x.fait ? x.fait : null };
-    if (x.q && jour.test(x.q.j)) { t.q = { ...x.q }; if (t.q.h && !heure.test(t.q.h)) delete t.q.h; } if (t.q && x.r && typeof x.r === 'object') t.r = x.r;
+    if (x.q && jour.test(x.q.j)) { t.q = { ...x.q }; if (t.q.h && !heure.test(t.q.h)) delete t.q.h; if (t.q.du && !jour.test(t.q.du)) { delete t.q.du; delete t.q.nom; delete t.q.des; } if (t.q.nom) t.q.nom = mot(t.q.nom, 60); } if (t.q && x.r && typeof x.r === 'object') t.r = x.r;
     const s = Array.isArray(x.sous) ? x.sous.slice(0, 500).map(y => ({ m: mot(y && y.m, 200), f: y && Number.isFinite(y.f) ? y.f : 0 })).filter(y => y.m) : []; if (s.length) t.sous = s;
     if (['travail', 'dehors', 'maison'].includes(x.ou)) t.ou = x.ou; for (const k of ['tps', 'nrj']) if ([1, 2, 3].includes(x[k])) t[k] = x[k]; for (const k of ['min', 'depuis', 'rang', 'fixe', 'sonne']) if (Number.isFinite(x[k])) t[k] = x[k];
     if (x.imp) t.imp = true; if (x.sans) t.sans = 1; if (typeof x.rappel === 'boolean') t.rappel = x.rappel; if (x.al && jour.test(x.al.j) && heure.test(x.al.h)) t.al = { j: x.al.j, h: x.al.h };

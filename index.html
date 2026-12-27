@@ -19,21 +19,29 @@
 <main id="appli">
 <section id="alerte" role="alert" hidden><p></p><p></p><div><button type="button">fait</button><button type="button">dans une heure</button><button type="button">vu</button></div></section>
 <label id="frisson" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
-<div id="tete"><button type="button" id="dates" aria-label="les dates" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><rect x="2.8" y="3.6" width="13.4" height="11.8" rx="2.4"/><path d="M2.8 7.4h13.4M6.3 2v3M12.7 2v3"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><button type="button" id="faites_" aria-label="fait"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M3.6 9.6l3.9 3.9 8-9"/></svg></button><button type="button" id="jeter_" aria-label="supprimer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.6 5.4h12.8M7.8 5.2V3.4h4.4v1.8M5.2 5.6l.8 11h8l.8-11M8.4 8.6v5M11.6 8.6v5"/></svg></button></div>
-<button type="button" id="averti" aria-label="enlever le filtre" hidden><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+<div id="tete"><button type="button" id="dates" aria-label="les dates" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><rect x="2.8" y="3.6" width="13.4" height="11.8" rx="2.4"/><path d="M2.8 7.4h13.4M6.3 2v3M12.7 2v3"/></svg></button><h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button><button type="button" id="compte_" aria-label="ne plus choisir"><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></h1><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg></button><button type="button" id="faites_" aria-label="fait"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M3.6 9.6l3.9 3.9 8-9"/></svg></button><button type="button" id="jeter_" aria-label="supprimer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.6 5.4h12.8M7.8 5.2V3.4h4.4v1.8M5.2 5.6l.8 11h8l.8-11M8.4 8.6v5M11.6 8.6v5"/></svg></button></div>
+<div id="averti" hidden><button type="button" id="deplier"><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg></button><button type="button" id="enlever" aria-label="tout voir"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></div>
 <p id="rien" hidden></p>
 <ul id="liste" aria-label="à faire"></ul>
-<div id="dessus"><p id="guide" aria-live="polite"><span></span><span></span></p><div id="moment" role="group" aria-label="jour, durée, lieu, énergie"><div id="pour"><button type="button" id="date"></button><input id="pourjour" type="date" tabindex="-1" aria-label="le jour"></div><button type="button" id="temps"></button><button type="button" id="lieu"></button><button type="button" id="energie"></button><button type="button" id="fort"></button></div><button id="annuler" type="button" hidden>annuler</button></div>
+<div id="dessus"><p id="guide" aria-live="polite"><span></span><span></span></p><div id="moment" role="group" aria-label="jour, durée, lieu, énergie"><div id="pour"><button type="button" id="date"></button></div><button type="button" id="temps"></button><button type="button" id="lieu"></button><button type="button" id="energie"></button><button type="button" id="fort"></button></div><button id="annuler" type="button" hidden>annuler</button></div>
 <form id="bulle" autocomplete="off">
 <div id="champ"><p id="gris" aria-hidden="true"><b></b><span></span></p><input id="mot" type="text" enterkeyhint="done" autocapitalize="none" placeholder="écris ou dicte" aria-label="une chose à faire"></div>
+<button id="retour" type="button" aria-label="annuler" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M6.6 3.2L3 6.8l3.6 3.6"/><path d="M3.2 6.8h7.6a4.2 4.2 0 0 1 0 8.4H7.4"/></svg></button>
 <button id="ok" type="submit" aria-label="ajouter"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 18V4M5 10l6-6 6 6"/></svg></button>
 <button id="micro" type="button" aria-label="dicter"><svg viewBox="0 0 21 21" aria-hidden="true"><rect x="7.7" y="2.6" width="5.6" height="9.8" rx="2.8"/><path d="M4.6 9.8a5.9 5.9 0 0 0 11.8 0M10.5 15.8v2.8"/></svg></button>
 </form>
 <p id="lu" aria-live="polite"><b></b><span></span></p>
+<div id="voile" hidden></div>
+<section id="cadran" role="dialog" aria-label="le jour et l’heure" hidden>
+<div class="jour_"><button type="button" id="sans_" aria-label="annuler"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><div id="cjour" class="bande" tabindex="0" role="spinbutton" aria-label="le jour"></div><button type="button" id="avec_" aria-label="c’est bon"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M3.6 9.6l3.9 3.9 8-9"/></svg></button></div>
+<div class="roues"><div id="cheure" class="roue" tabindex="0" role="spinbutton" aria-label="l’heure"></div><span aria-hidden="true">h</span><div id="cmin" class="roue" tabindex="0" role="spinbutton" aria-label="les minutes"></div></div>
+<div class="mois"><div><button type="button" aria-label="mois d’avant"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M11.5 4.5L7 9l4.5 4.5"/></svg></button><span aria-live="polite"></span><button type="button" aria-label="mois d’après"><svg viewBox="0 0 19 18" aria-hidden="true"><path d="M7.5 4.5L12 9l-4.5 4.5"/></svg></button></div><p aria-hidden="true"><i>l</i><i>m</i><i>m</i><i>j</i><i>v</i><i>s</i><i>d</i></p><div id="cmois"></div></div>
+<div class="pied"><button type="button" id="vers_"></button><button type="button" id="oter_"></button></div>
+</section>
 <section id="apporter" hidden aria-label="importer une liste">
 <h2>to do here</h2>
 <div id="source">
-<div id="feuille" aria-hidden="true"><div id="modele"><p>Payer la facture vendredi</p><p>Racheter des ampoules</p><p>Réserver le train</p><p>Rendre les livres mardi</p></div><img id="vue" alt="" hidden><hr hidden></div>
+<div id="feuille" aria-hidden="true"><div id="modele"><p>payer la facture vendredi</p><p>racheter des ampoules</p><p>réserver le train</p><p>rendre les livres mardi</p></div><img id="vue" alt="" hidden><hr hidden></div>
 <h3 id="etat" aria-live="polite"><span></span><small></small></h3>
 <label id="captures" class="gros"><input id="photos" type="file" accept="image/*" multiple aria-label="importer ma liste"><span>importer ma liste</span></label>
 <button id="laisser" type="button"></button>
@@ -58,14 +66,14 @@
 <div id="donnees" hidden>
 <div id="faites"><h2>fait aujourd’hui</h2><div class="choix"></div><p>toucher une ligne la remet dans la liste</p></div>
 <div class="choix"><button id="autre" type="button"><span>importer une liste</span></button><button id="sauver" type="button"><span>sauvegarder</span><em></em></button><button id="reprendre" type="button"><span>reprendre une sauvegarde</span></button></div>
-<p>La sauvegarde est un fichier à garder où tu veux.</p>
+<p>la sauvegarde est un fichier à garder où tu veux.</p>
 <input id="fichier" type="file" accept=".json,.txt,application/json,text/plain" hidden aria-label="fichier de sauvegarde">
 <div class="choix" style="margin-top:28px"><button id="vide" type="button"><span></span></button></div>
 <p id="ecran" hidden>Ici, dans le navigateur, l’iPhone peut effacer tes tâches après une semaine sans l’ouvrir. Sur l’écran d’accueil, non.</p>
 </div>
 </section>
 </main>
-<script src="devine.js"></script><script src="quand.js"></script>
+<script src="devine.js"></script><script src="quand.js"></script><script src="mots.js"></script>
 <script src="couper.js"></script><script src="courses.js"></script><script src="dehors.js"></script><script src="reveil.js"></script><script src="ecran.js"></script><script src="importer.js"></script>
 <script src="appli.js"></script>
 </body>

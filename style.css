@@ -57,9 +57,8 @@ button{cursor:pointer;touch-action:manipulation}
 #alerte p{margin:0;overflow-wrap:anywhere}#alerte p+p{font-size:15px;color:var(--doux);margin-top:2px}
 #alerte div{display:flex;gap:28px}#alerte button{min-height:48px;font-size:15px}#alerte button+button{color:var(--doux)}
 #frisson{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}
-.quand input{position:absolute;inset:-5px -16px -12px -8px;width:calc(100% + 24px);height:calc(100% + 17px);opacity:0;font-size:16px;cursor:pointer}
-.quand input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
-.quand:has(input:focus-visible) i{outline:1.5px solid var(--sombre);outline-offset:3px;border-radius:4px}
+
+.ouverte .quand{cursor:pointer}.quand:focus-visible i{outline:1.5px solid var(--sombre);outline-offset:3px;border-radius:4px}
 #liste path{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .25s ease-out}
 #liste .rond svg{width:13px;height:13px;margin:6.5px 0 0 3px;stroke-width:2;stroke:var(--sombre)}#liste .rond path{stroke-width:2.7}#liste .proche .rond svg{stroke:var(--doux)}
 /* glisser : la tâche suit le doigt, le signe apparaît derrière, et s'éclaire quand lâcher suffit */
@@ -73,7 +72,7 @@ button{cursor:pointer;touch-action:manipulation}
 #liste .sur .geste{stroke:var(--encre)!important}
 #micro{position:absolute;right:5px;top:0;height:100%;width:48px;display:grid;place-items:center;color:var(--sombre);transition:color .2s,opacity .2s}
 #micro svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-#micro.cache{opacity:0;pointer-events:none}#micro.ecoute{color:var(--encre);opacity:1;pointer-events:auto;animation:ecoute 1.3s ease-in-out infinite}@keyframes ecoute{50%{opacity:.45}}
+#retour{position:absolute;left:0;top:0;width:42px;height:100%;display:grid;place-items:center;padding-left:2px;color:var(--sombre);transition:color .4s,opacity .2s}#retour svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#retour.vif{color:var(--encre)}#retour.cache{opacity:0;pointer-events:none}#micro.cache{opacity:0;pointer-events:none}#micro.ecoute{color:var(--encre);opacity:1;pointer-events:auto;animation:ecoute 1.3s ease-in-out infinite}@keyframes ecoute{50%{opacity:.45}}
 #annuler{position:absolute;right:14px;bottom:100%;min-height:44px;padding:0 14px;font-size:15px;color:var(--encre)}
 #annuler::before{content:attr(data-quoi);color:var(--sombre);margin-right:14px}
 #liste i{display:block;font-style:normal;font-size:15px;line-height:1.3;margin-top:2px;color:var(--doux);transition:color .35s}
@@ -120,6 +119,29 @@ button{cursor:pointer;touch-action:manipulation}
 #mesure p{margin:10px 0 0;color:var(--sombre);font-size:15px;line-height:1.45}
 #mesure .choix button{display:flex;justify-content:space-between;align-items:center;gap:18px;width:100%;min-height:52px;text-align:left;border-top:1px solid var(--trait);overflow-wrap:anywhere}
 #mesure em{flex:none;font-style:normal;color:var(--doux)}
+/* le rappel : la date, puis deux roues, l'heure et les minutes */
+#voile{position:absolute;inset:0;z-index:5}#voile[hidden],#cadran[hidden]{display:none}
+#cadran{flex:none;position:relative;z-index:6;margin:6px 12px calc(max(var(--bas),14px) + 4px);background:var(--fond);border:1px solid var(--trait);border-radius:27px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
+.regle :is(#bulle,#lu,#dessus){display:none!important}.regle.phrase #bulle{display:flex!important;margin-bottom:6px}.regle.phrase #cadran{margin-top:0}
+#cadran .jour_{display:flex;align-items:center;height:56px;padding:0 6px}
+#cadran .jour_ button{flex:none;width:48px;height:48px;display:grid;place-items:center;color:var(--doux);z-index:1}#cadran #avec_{color:var(--encre);transition:opacity .2s}#avec_:disabled{opacity:.25}
+#cadran .jour_ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.bande,.roue{outline:0;scrollbar-width:none;overscroll-behavior:contain}.bande::-webkit-scrollbar,.roue::-webkit-scrollbar{display:none}
+.bande{flex:1;min-width:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;touch-action:pan-x;-webkit-mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.bande i{flex:none;width:172px;height:56px;display:grid;place-items:center;font-style:normal;font-size:16px;white-space:nowrap;scroll-snap-align:center;color:var(--encre)}
+.bande::before,.bande::after{content:'';flex:none;width:calc(50% - 86px)}
+.roues{position:relative;display:grid;grid-template-columns:84px 20px 84px;justify-content:center;height:190px;margin-bottom:12px}
+.roues::before{content:'';position:absolute;left:14px;right:14px;top:75px;height:40px;border-radius:12px;background:#242424}
+.roues>span{position:relative;align-self:center;text-align:center;font-size:17px;color:var(--doux)}
+.roue{position:relative;height:190px;overflow-y:auto;scroll-snap-type:y mandatory;touch-action:pan-y;perspective:420px;-webkit-mask:linear-gradient(transparent,#000 34%,#000 66%,transparent);mask:linear-gradient(transparent,#000 34%,#000 66%,transparent)}
+.roue::before,.roue::after{content:'';display:block;height:75px}
+.roue i{display:grid;place-items:center;height:40px;font-style:normal;font-size:23px;font-variant-numeric:tabular-nums;scroll-snap-align:center;color:var(--encre)}
+.roues[hidden],.mois[hidden]{display:none}.roues{margin-bottom:0}
+.mois{padding:0 14px}.mois>div:first-child{display:flex;align-items:center;justify-content:space-between;height:36px;font-size:15px;color:var(--doux)}.mois>div:first-child button{width:48px;height:36px;display:grid;place-items:center}.mois svg,.pied svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.mois button:disabled{opacity:.25}.mois p,#cmois{display:grid;grid-template-columns:repeat(7,1fr);margin:0;justify-items:center}.mois p i{font-style:normal;font-size:12px;line-height:20px;color:var(--sombre)}
+#cmois{grid-auto-rows:36px;height:216px}#cmois button{width:36px;height:36px;border-radius:50%;font-size:16px;font-variant-numeric:tabular-nums;color:var(--doux)}#cmois button:disabled{color:var(--sombre);opacity:.45}#cmois .auj{color:var(--encre)}#cmois .oui{background:var(--encre);color:#000}
+.pied{display:flex;justify-content:space-between;padding:4px 10px 6px}.pied button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;font-size:15px;color:var(--doux)}.pied .mis{color:var(--encre)}#oter_{color:var(--sombre)}#oter_[hidden]{display:none}
+.bande:focus-visible,.roue:focus-visible{text-decoration:underline}
 #fermer{position:absolute;top:calc(var(--haut) + 6px);right:8px;width:52px;height:48px;display:grid;place-items:center;color:var(--sombre)}
 #fermer svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}
 /* ---------- l'échelle ----------
@@ -150,7 +172,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #liste .cloche{min-height:40px;padding:0;font-size:15px;color:var(--sombre)}
 #liste .cloche svg{width:18px;height:18px;margin-right:8px}
 #liste .rap{position:relative;width:fit-content;display:none}#liste .ouverte .rap{display:flex}#liste .rap button{display:flex;align-items:center;min-height:40px;margin:0 -8px 0 -10px;padding:0 8px 0 10px;color:inherit}#liste .ouverte .rap span{color:inherit!important;min-height:40px;display:flex;align-items:center}#liste .rap.oui{color:var(--encre)}
-.rap input{position:absolute;inset:0 -14px 0 27px;width:calc(100% - 13px);height:100%;opacity:0;font-size:16px;cursor:pointer}.rap input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.rap:not(.oui) input{left:-10px;width:calc(100% + 24px)}#liste .rap.offre input{pointer-events:none}#liste .rap.attend,#liste .son.attend[aria-pressed=false]{color:var(--doux)}#liste .son.attend .barre{opacity:0!important}.rap:has(input:focus-visible) span{outline:1.5px solid var(--sombre);outline-offset:3px;border-radius:4px}
+#liste .rap.attend,#liste .son.attend[aria-pressed=false]{color:var(--doux)}#liste .son.attend .barre{opacity:0!important}
 #rien{padding:24px 24px 0 50px;font-size:19px;line-height:24px}
 #bulle{margin:0 12px;min-height:54px;border-radius:27px;padding:0 0 0 37px;border-color:var(--trait)}
 #mot{height:52px}#ok{width:40px;margin-right:5px}
@@ -203,11 +225,11 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 li.dep:not(.fait) .sous:not(:empty){display:block;margin:2px 0 4px}
 li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 #dates{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}#dates[hidden]{display:none}
-#dates svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#dates .croix,#dates.choisi svg{display:none}#dates.choisi .croix{display:block}#dates.choisi{color:var(--encre)}
+#dates svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#dates.choisi{color:var(--encre)}
 #tete:has(~#liste.eteint) :is(#dates,#loupe){opacity:.45}#appli:not(.cherche):has(.ecrit) :is(#dates,#loupe){opacity:.45}
 #liste .jourtitre{display:flex;align-items:flex-end;min-height:54px;padding:0 24px 5px 12px;font-size:15px;line-height:20px;color:var(--doux);pointer-events:none}#liste .jourtitre:first-child{min-height:28px}#liste.eteint .jourtitre{opacity:.45}
 #loupe{position:absolute;right:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
-#loupe svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#loupe .croix,#loupe.choisi svg{display:none}#loupe.choisi .croix{display:block}#loupe.choisi{color:var(--encre)}
+#loupe svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#loupe.choisi{color:var(--encre)}
 .cherche #moment,.cherche #dates,.cherche #averti{opacity:0;pointer-events:none}
 /* soulevée : elle suit le doigt, les autres lui font place */
 #liste .tenue{z-index:2;background:var(--fond)}#liste.bouge li:not(.tenue){transition:transform .22s cubic-bezier(.32,.72,.2,1)}
@@ -220,19 +242,19 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* ce que l'appli suppose : gris. Ce qui a été dit ou touché : blanc */
 #moment{grid-template-columns:repeat(3,90px)}@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
 /* tout à gauche, à part : les jours. Au centre : le temps, le lieu, l'énergie. Tout à droite : important */
-#pour{position:absolute;left:12px;top:0;width:48px;display:grid}#pour span{display:none}#dessus:not(.ecrit,.montre-aussi) #pour{display:none}#pourjour{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;font-size:16px;pointer-events:none}.ecrit #pourjour{pointer-events:auto}
-#pourjour::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+#pour{position:absolute;left:12px;top:0;width:48px;display:grid}#pour span{display:none}#dessus:not(.ecrit,.montre-aussi) #pour{display:none}
 /* le point d'exclamation n'est là que s'il a quelque chose à dire */
 #fort{position:absolute;top:0;right:12px;width:48px;display:none!important}#fort.choisi,.ecrit #fort{display:flex!important}#fort span{display:none}#fort svg{stroke-width:1.7}
 /* filtrée : une ligne au-dessus de la première tâche le dit, et la toucher enlève tout */
-#faites_,#jeter_{position:absolute;top:0;width:44px;height:48px;display:none;place-items:center;color:var(--encre)}#faites_{left:9px}#jeter_{right:9px}#faites_ svg,#jeter_ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}.plusieurs :is(#faites_,#jeter_){display:grid}.plusieurs :is(#dates,#loupe){display:none}.plusieurs #liste>li:not(.choisie,.jourtitre){opacity:.55}.plusieurs .choisie circle{fill:var(--encre);stroke:var(--encre)}.plusieurs #liste .son{pointer-events:none}
-#averti{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 -10px;padding:0 24px;font-size:15px;line-height:20px;text-align:left;color:var(--encre);white-space:nowrap}#averti svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}#averti:has(~#liste.eteint){opacity:.45}
+#faites_,#jeter_{position:absolute;top:0;width:44px;height:48px;display:none;place-items:center;color:var(--encre)}#faites_{left:9px}#jeter_{right:9px}#faites_ svg,#jeter_ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}.plusieurs :is(#faites_,#jeter_){display:grid}#compte_{display:none;align-items:center;gap:10px;min-height:48px;padding:0 16px;font-size:16px;font-weight:400;letter-spacing:0;line-height:20px;color:var(--encre)}#compte_ svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.plusieurs #compte_{display:flex}.plusieurs #nom{display:none}.plusieurs :is(#dates,#loupe){display:none}.plusieurs #liste>li:not(.choisie,.jourtitre){opacity:.55}.plusieurs .choisie circle{fill:var(--encre);stroke:var(--encre)}.plusieurs #liste .son{pointer-events:none}
+#averti{flex:none;display:flex;align-items:center;height:44px;margin:10px 0 -10px;padding:0 0 0 12px;font-size:15px;line-height:20px;color:var(--encre);white-space:nowrap}#deplier,#enlever{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px}#averti svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s}#deplier svg{color:var(--doux)}#deplier[aria-expanded=true] svg{transform:rotate(180deg)}#liste .dv button{position:relative;font:inherit;color:inherit;line-height:20px;padding:0;min-height:0}#liste .dv button::after,#liste li:not(.ouverte) .quand::after{content:'';position:absolute;inset:-5px -9px -12px}#liste .ici .quand,#liste .ici .signes{display:none!important}#liste .ici .dv{gap:20px;color:var(--doux)}#liste .ici .dv .mis{color:var(--encre)}#liste .cachee .mots span{color:var(--sombre)}#averti:has(~#liste.eteint){opacity:.45}
 /* trois niveaux, partout les mêmes. Blanc : actif, on filtre avec, ou on l'a dit. Gris : en attente, on peut filtrer avec, ou l'appli le suppose. Sombre : en veille, rien à filtrer, ou rien de dit. */
 #moment button:not(.choisi),.ecrit #moment button:not(.choisi){color:#626262}#moment button.pret:not(.choisi),#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}
 #liste .cloche.devine{color:var(--doux)}
 #moment .barre{display:none}#liste .dv span{display:inline;width:auto}
 #liste .jeter{display:none;position:absolute;right:4px;top:0;width:48px;height:48px;place-items:center;color:var(--sombre);transform:translateX(var(--x,0px))}#liste .ouverte .jeter{display:grid}#liste .jeter svg{width:19px;height:19px;margin:0;stroke:currentColor!important;stroke-width:1.3}#liste .jeter path{stroke-dasharray:none;stroke-dashoffset:0;stroke-width:inherit}#liste .ouverte .mots>span:first-child{padding-right:34px}
 /* on écrit dans la note : la bulle s'efface, la note prend toute la place jusqu'au clavier */
+/* le mot du rappel */#liste .rap .quand_{padding:0 14px 0 0;margin:0;min-height:40px}
 .dedans :is(#bulle,#lu,#moment),.dedans #dessus:not(:has(#annuler:not([hidden]))){display:none}
 /* envoi à la voix : le rond se remplit, le temps de se raviser */
 #ok{position:relative}#ok.compte::after{content:'';position:absolute;inset:50% auto auto 50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:conic-gradient(var(--encre) var(--c,0%),#3a3a3a 0);-webkit-mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);animation:compte 3s linear forwards}

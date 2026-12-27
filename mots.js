@@ -9,13 +9,16 @@ const Mots = (() => {
     if (!s) return s; const l = s.match(MOT) || [], crie = s === s.toUpperCase() && l.join('').length > 5 && (l.length > 1 || l[0].length > 5); if (crie) s = s.toLowerCase(); s = s.replace(/(^|[^A-Za-zÀ-ÿ])[Nn]oel(?![A-Za-zÀ-ÿ])/g, '$1Noël');
     const M = []; let m; MOT.lastIndex = 0; while ((m = MOT.exec(s))) M.push({ w: m[0], i: m.index, n: nu(m[0]) });
     let r = '', k = 0;
+    // une majuscule au milieu d'une phrase écrite en minuscules : la personne l'a voulue, c'est un nom. « Préparer Cadeau Papy » n'en dit rien.
+    const DATES = /^(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|soir|matin|midi)$/, pleins = M.slice(1).filter(x => x.w.length > 1 && !OUTILS.test(x.n) && x.w !== x.w.toUpperCase()), hautes = pleins.filter(x => HAUT.test(x.w));
+    const voulue = (x, a) => !crie && x.w.length > 1 && !PROCHES.test(x.n) && !DATES.test(x.n) && !OUTILS.test(x.n) && (/^(?:monsieur|madame|mademoiselle|docteur|maitre|tata|tonton|tatie|mme|mr|dr)$/.test(a.n) || M[0] && (!HAUT.test(M[0].w) || hautes.length < pleins.length || hautes.length === 1 && !OUTILS.test(a.n)));
     M.forEach((x, p) => {
       const a = M[p - 1], b = M[p + 1], entre = a ? s.slice(a.i + a.w.length, x.i) : '', debut = !a || /[.!?:\n]/.test(entre), haut = HAUT.test(x.w); let w = x.w;
       const nom = SURS.has(x.n), doute = DOUTEUX.has(x.n), apres = a && !debut ? a.n : '';
       if (!haut) { if (nom && x.w === x.w.toLowerCase() || doute && (VILLES.has(x.n) ? /^(?:a|de)$/.test(apres) && a.w !== 'a' : /^(?:appeler|rappeler|chez|avec|voir|inviter)$/.test(apres))) w = grand(w); }
       else if (x.w.length > 1 && x.w === x.w.toUpperCase()) { if (x.n === 'rdv' || x.w.length > 5 || courant(x.n) && x.w.length > 3) w = nom || doute ? grand(w.toLowerCase()) : w.toLowerCase(); } // EDF, CAF, TV restent
       else if (/[A-Z]/.test(x.w.slice(1))) ; // iPhone, YouTube
-      else if (nom) ;
+      else if (nom || a && !debut && voulue(x, a)) ;
       else if (!debut && /^(?:le|la|les)$/.test(x.n) && b && HAUT.test(b.w) || !debut && /^(?:le|la|les)$/.test(apres) && HAUT.test(a.w) && p > 1) ; // Le Monde
       else if (PROCHES.test(x.n)) w = w.toLowerCase();
       else {

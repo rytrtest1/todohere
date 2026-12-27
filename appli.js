@@ -244,22 +244,27 @@
       for (const y of L) { const [va, jette] = y.querySelectorAll(':scope > .geste'); y.style.setProperty('--x', x + 'px'); va.style.opacity = Math.min(1, Math.max(0, x - 14) / 40); jette.style.opacity = Math.min(1, Math.max(0, -x - 14) / 40); }
     };
     const seuil = () => Math.min(110, li.offsetWidth * .28);
-    li.addEventListener('pointerdown', e => { if (e.target.closest('.etape:not(.neuf)') && !li.classList.contains('etape')) return; if (reglant || !libre() || !e.isPrimary || e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; L = avec(); L.forEach(y => y.classList.remove('rend')); });
-    li.addEventListener('pointermove', e => {
-      if (!etat) return; if (reglant || !libre()) { etat = 0; return; } dx = e.clientX - x0;
-      if (etat === 1) { if (Math.abs(e.clientY - y0) > 10) { etat = 0; return; } if (Math.abs(dx) < 10) return; etat = 2; x0 += dx > 0 ? 10 : -10; dx = e.clientX - x0; try { li.setPointerCapture(e.pointerId); } catch (_) {} }
+    // Le doigt est suivi par les évènements tactiles, comme pour déplacer. Sur iPhone, une page qui peut défiler reprend le doigt aux autres dès qu'il bouge, et le geste s'arrêtait là.
+    const debut = (e, p) => { etat = 0; if (e.target.closest('.etape:not(.neuf)') && !li.classList.contains('etape')) return; if (reglant || !libre()) return; x0 = p.clientX; y0 = p.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; L = avec(); L.forEach(y => y.classList.remove('rend')); };
+    // rend vrai quand le geste est à nous : la page ne doit plus défiler
+    const suit = p => {
+      if (!etat) return false; if (reglant || !libre()) { if (etat === 2) { poser(0); L.forEach(y => y.classList.remove('sur')); } etat = 0; return false; } dx = p.clientX - x0;
+      if (etat === 1) { const dy = Math.abs(p.clientY - y0); if (Math.max(Math.abs(dx), dy) < 7) return false; if (dy > Math.abs(dx)) { etat = 0; return false; } etat = 2; x0 += dx > 0 ? 7 : -7; dx = p.clientX - x0; }
       const s = seuil(), y = Math.abs(dx) > s ? Math.sign(dx) * (s + (Math.abs(dx) - s) * .45) : dx; poser(y); // passé le seuil, ça résiste un peu
-      const c = Math.abs(dx) < s ? 0 : 1; if (c > cran) frisson(); cran = c; L.forEach(y => y.classList.toggle('sur', !!c));
-    });
+      const c = Math.abs(dx) < s ? 0 : 1; if (c > cran) frisson(); cran = c; L.forEach(y => y.classList.toggle('sur', !!c)); return true;
+    };
     const lacher = e => {
-      if (etat !== 2) { etat = 0; return; } etat = 0;
-      const vite = Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - t0) > .5, oui = e.type === 'pointerup' && (Math.abs(dx) >= seuil() || vite);
+      if (etat !== 2) { etat = 0; return; } etat = 0; if (e.cancelable && e.type === 'touchend') e.preventDefault();
+      const vite = Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - t0) > .5, oui = Math.abs(dx) >= seuil() || vite && e.type !== 'touchcancel';
       const taire = c => { c.stopPropagation(); c.preventDefault(); }; li.addEventListener('click', taire, true); setTimeout(() => li.removeEventListener('click', taire, true), 60); // le geste n'est pas un toucher
       L.forEach(y => y.classList.add('rend'));
       if (oui && dx < 0) { poser(-li.offsetWidth); L.forEach(y => { y.querySelectorAll(':scope > .geste')[1].style.opacity = 0; }); setTimeout(jeter, calme ? 0 : 230); return; }
       poser(0); L.forEach(y => y.classList.remove('sur')); if (oui) { S.vus.gestes = 1; faire(); }
     };
-    li.addEventListener('pointerup', lacher); li.addEventListener('pointercancel', lacher);
+    li.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e, e.touches[0]); else etat = 0; }, { passive: true });
+    li.addEventListener('touchmove', e => { if (suit(e.touches[0]) && e.cancelable) e.preventDefault(); }, { passive: false });
+    li.addEventListener('touchend', lacher, { passive: false }); li.addEventListener('touchcancel', lacher);
+    li.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; debut(e, e); const va = x => suit(x), fin = x => { removeEventListener('pointermove', va); removeEventListener('pointerup', fin); lacher(x); }; addEventListener('pointermove', va); addEventListener('pointerup', fin); });
   }
 
   // ---------- déplacer ----------
@@ -469,7 +474,7 @@
     document.addEventListener('focusout', () => champs(0));
   }
   // une note est ouverte : toucher n'importe où ailleurs la referme, et c'est tout. Ce qu'il y a sous le doigt ne réagit pas ; faire défiler reste possible.
-  { const ailleurs = e => ouverte && !(e.target.closest && e.target.closest('#annuler, #alerte, #voile, #cadran, #bulle' + (encours ? ', #moment' : ''))) && e.target.isConnected && !ouverte.li.contains(e.target), poser = () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); fermer(); };
+  { const ailleurs = e => ouverte && e.isTrusted !== false && !(e.target.closest && e.target.closest('#annuler, #alerte, #voile, #cadran, #frisson, #bulle' + (encours ? ', #moment' : ''))) && e.target.isConnected && !ouverte.li.contains(e.target), poser = () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); fermer(); };
     let doigt = null;
     document.addEventListener('touchstart', e => { doigt = e.touches.length === 1 && ailleurs(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { capture: true, passive: true });
     document.addEventListener('touchmove', e => { const p = e.touches[0]; if (doigt && Math.hypot(p.clientX - doigt.x, p.clientY - doigt.y) > 10) doigt = null; }, { capture: true, passive: true });
@@ -891,6 +896,8 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { passer(); montrer(); arriver(); } });
   // un petit frisson dans la main quand la chose envoyée sera rappelée (selon le téléphone)
+  // sur iPhone, vibrer c'est toucher un interrupteur caché. Ce toucher-là n'est pas celui de la personne : il ne doit rien fermer, rien lâcher, rien choisir.
+  addEventListener('click', e => { if (e.target.closest && e.target.closest('#frisson')) e.stopImmediatePropagation(); }, true);
   function frisson() { if (!S.vibre) return; try { if (navigator.vibrate) navigator.vibrate(18); else $('frisson').click(); } catch (e) {} }
 
   // La page ne peut sonner que si elle est ouverte à ce moment-là.

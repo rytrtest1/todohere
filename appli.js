@@ -72,12 +72,12 @@
     b.type = 'button'; b.className = 'rond'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-label', nommer(t));
     b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11.5"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
     d.className = 'mots'; z.className = 'quand'; s.tabIndex = 0; s.setAttribute('role', 'button'); s.textContent = t.mot;
-    sg.className = 'signes'; sg.append(son); son.type = 'button'; son.className = 'son'; son.innerHTML = CLOCHE(''); z.innerHTML = CALENDRIER; z.append(i); cb.type = bo.type = im.type = 'button'; im.className = 'cloche fort'; cl.className = 'cloche rap'; cb.innerHTML = CLOCHE(''); ct.type = 'button'; ct.className = 'quand_'; cl.append(cb, ct); /* la cloche coupe ; le mot ouvre les roues */ bo.className = 'cloche boucle'; jl.className = 'jourligne'; dv.className = 'dv'; jl.append(z, dv, bo); rg.className = 'reglages'; rg.append(tp, ou, nr, im, ev); ev.type = 'button'; ev.className = 'cloche'; ev.innerHTML = PART + 'envoyer'; /* le même ordre qu'au-dessus de la bulle, puis l'important et l'envoi */ d.append(s, re, so, jl, cl, rg); /* la date, et juste dessous quand ça sonne */ re.type = 'button'; re.className = 'reste'; so.className = 'sous'; jl.after(so); // fermée, les sous-tâches passent sous la date ; ouverte, juste sous le titre
+    sg.className = 'signes'; sg.append(son); son.type = 'button'; son.className = 'son'; son.innerHTML = CLOCHE(''); z.innerHTML = CALENDRIER; z.append(i); cb.type = bo.type = im.type = 'button'; im.className = 'cloche fort'; cl.className = 'cloche rap'; cb.innerHTML = CLOCHE(''); ct.type = 'button'; ct.className = 'quand_'; cl.append(cb, ct); /* la cloche coupe ; le mot ouvre les roues */ bo.className = 'cloche boucle'; jl.className = 'jourligne'; dv.className = 'dv'; jl.append(z, dv, bo); rg.className = 'reglages'; rg.append(tp, ou, nr, im); ev.type = 'button'; ev.className = 'jeter partager'; ev.innerHTML = PART; ev.setAttribute('aria-label', 'envoyer'); /* le même ordre qu'au-dessus de la bulle, puis l'important. Ce qu'on fait de la tâche, l'envoyer ou la jeter, est en haut à droite */ d.append(s, re, so, jl, cl, rg); /* la date, et juste dessous quand ça sonne */ re.type = 'button'; re.className = 'reste'; so.className = 'sous'; jl.after(so); // fermée, les sous-tâches passent sous la date ; ouverte, juste sous le titre
    
     ou.type = 'button'; ou.className = 'cloche ou'; // un seul mot, comme en haut, et le même geste : le toucher passe au suivant
     tp.type = nr.type = 'button'; tp.className = nr.className = 'cloche';
     po.type = 'button'; po.className = 'jeter'; po.innerHTML = POUBELLE; po.setAttribute('aria-label', 'supprimer'); po.onclick = e => { e.stopPropagation(); supprimer(t); };
-    li.append(b, d, sg, po); li.dataset.le = t.le;
+    li.append(b, d, sg, ev, po); li.dataset.le = t.le;
     const la = () => ouverte && ouverte.t === t;
     const date = () => {
       const n = new Date(), r = prochain(t, n), o = la();
@@ -244,27 +244,22 @@
       for (const y of L) { const [va, jette] = y.querySelectorAll(':scope > .geste'); y.style.setProperty('--x', x + 'px'); va.style.opacity = Math.min(1, Math.max(0, x - 14) / 40); jette.style.opacity = Math.min(1, Math.max(0, -x - 14) / 40); }
     };
     const seuil = () => Math.min(110, li.offsetWidth * .28);
-    // Le doigt est suivi par les évènements tactiles, comme pour déplacer. Sur iPhone, une page qui peut défiler reprend le doigt aux autres dès qu'il bouge, et le geste s'arrêtait là.
-    const debut = (e, p) => { etat = 0; if (e.target.closest('.etape:not(.neuf)') && !li.classList.contains('etape')) return; if (reglant || !libre()) return; x0 = p.clientX; y0 = p.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; L = avec(); L.forEach(y => y.classList.remove('rend')); };
-    // rend vrai quand le geste est à nous : la page ne doit plus défiler
-    const suit = p => {
-      if (!etat) return false; if (reglant || !libre()) { if (etat === 2) { poser(0); L.forEach(y => y.classList.remove('sur')); } etat = 0; return false; } dx = p.clientX - x0;
-      if (etat === 1) { const dy = Math.abs(p.clientY - y0); if (Math.max(Math.abs(dx), dy) < 7) return false; if (dy > Math.abs(dx)) { etat = 0; return false; } etat = 2; x0 += dx > 0 ? 7 : -7; dx = p.clientX - x0; }
+    li.addEventListener('pointerdown', e => { if (e.target.closest('.etape:not(.neuf)') && !li.classList.contains('etape')) return; if (reglant || !libre() || !e.isPrimary || e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; L = avec(); L.forEach(y => y.classList.remove('rend')); });
+    li.addEventListener('pointermove', e => {
+      if (!etat) return; if (reglant || !libre()) { etat = 0; return; } dx = e.clientX - x0;
+      if (etat === 1) { if (Math.abs(e.clientY - y0) > 10) { etat = 0; return; } if (Math.abs(dx) < 10) return; etat = 2; x0 += dx > 0 ? 10 : -10; dx = e.clientX - x0; try { li.setPointerCapture(e.pointerId); } catch (_) {} }
       const s = seuil(), y = Math.abs(dx) > s ? Math.sign(dx) * (s + (Math.abs(dx) - s) * .45) : dx; poser(y); // passé le seuil, ça résiste un peu
-      const c = Math.abs(dx) < s ? 0 : 1; if (c > cran) frisson(); cran = c; L.forEach(y => y.classList.toggle('sur', !!c)); return true;
-    };
+      const c = Math.abs(dx) < s ? 0 : 1; if (c > cran) frisson(); cran = c; L.forEach(y => y.classList.toggle('sur', !!c));
+    });
     const lacher = e => {
-      if (etat !== 2) { etat = 0; return; } etat = 0; if (e.cancelable && e.type === 'touchend') e.preventDefault();
-      const vite = Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - t0) > .5, oui = Math.abs(dx) >= seuil() || vite && e.type !== 'touchcancel';
+      if (etat !== 2) { etat = 0; return; } etat = 0;
+      const vite = Math.abs(dx) > 40 && Math.abs(dx) / (e.timeStamp - t0) > .5, oui = e.type === 'pointerup' && (Math.abs(dx) >= seuil() || vite);
       const taire = c => { c.stopPropagation(); c.preventDefault(); }; li.addEventListener('click', taire, true); setTimeout(() => li.removeEventListener('click', taire, true), 60); // le geste n'est pas un toucher
       L.forEach(y => y.classList.add('rend'));
       if (oui && dx < 0) { poser(-li.offsetWidth); L.forEach(y => { y.querySelectorAll(':scope > .geste')[1].style.opacity = 0; }); setTimeout(jeter, calme ? 0 : 230); return; }
       poser(0); L.forEach(y => y.classList.remove('sur')); if (oui) { S.vus.gestes = 1; faire(); }
     };
-    li.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e, e.touches[0]); else etat = 0; }, { passive: true });
-    li.addEventListener('touchmove', e => { if (suit(e.touches[0]) && e.cancelable) e.preventDefault(); }, { passive: false });
-    li.addEventListener('touchend', lacher, { passive: false }); li.addEventListener('touchcancel', lacher);
-    li.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; debut(e, e); const va = x => suit(x), fin = x => { removeEventListener('pointermove', va); removeEventListener('pointerup', fin); lacher(x); }; addEventListener('pointermove', va); addEventListener('pointerup', fin); });
+    li.addEventListener('pointerup', lacher); li.addEventListener('pointercancel', lacher);
   }
 
   // ---------- déplacer ----------
@@ -312,7 +307,7 @@
       li.classList.remove('tenue'); $('liste').classList.remove('bouge'); T.autour.forEach(x => { x.style.transform = ''; }); S.vus.tenir = 1;
       if (T.vers !== T.i && dates) { const l = T.autour.slice(); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); return auJourDe(t, l); }
       if (T.vers !== T.i) { const l = T.autour.map(x => S.taches.find(z => z.le == x.dataset.le)); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); l.forEach((x, k) => { x.rang = k; }); garder(); }
-      else if (T.loin > 30 && !dates) annoncer('sa date et son importance décident de sa place');
+      else if (T.loin > 30 && !dates) annoncer('sa date décide de sa place');
       vue = ''; montrer();
     };
     li.addEventListener('touchstart', e => { if (e.touches.length > 1) return clearTimeout(attente); debut(e, e.touches[0]); }, { passive: true });
@@ -474,7 +469,7 @@
     document.addEventListener('focusout', () => champs(0));
   }
   // une note est ouverte : toucher n'importe où ailleurs la referme, et c'est tout. Ce qu'il y a sous le doigt ne réagit pas ; faire défiler reste possible.
-  { const ailleurs = e => ouverte && e.isTrusted !== false && !(e.target.closest && e.target.closest('#annuler, #alerte, #voile, #cadran, #frisson, #bulle' + (encours ? ', #moment' : ''))) && e.target.isConnected && !ouverte.li.contains(e.target), poser = () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); fermer(); };
+  { const ailleurs = e => ouverte && !(e.target.closest && e.target.closest('#annuler, #alerte, #voile, #cadran, #bulle' + (encours ? ', #moment' : ''))) && e.target.isConnected && !ouverte.li.contains(e.target), poser = () => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); fermer(); };
     let doigt = null;
     document.addEventListener('touchstart', e => { doigt = e.touches.length === 1 && ailleurs(e) ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { capture: true, passive: true });
     document.addEventListener('touchmove', e => { const p = e.touches[0]; if (doigt && Math.hypot(p.clientX - doigt.x, p.clientY - doigt.y) > 10) doigt = null; }, { capture: true, passive: true });
@@ -685,7 +680,7 @@
   let attend; const confier = () => { if (!Reveil.possible || !S.notifs) return; clearTimeout(attend); attend = setTimeout(() => Reveil.confier(aVenir()), 1200); };
   async function autoriser(voulu) {
     if (!Reveil.possible || S.notifs && Reveil.permis() || !voulu && (S.vus.notifs || Reveil.refuse())) return; S.vus.notifs = 1;
-    S.notifs = await Reveil.demander(); garder(); if (S.notifs) annoncer('le téléphone sonnera, même appli fermée'); else if (voulu) annoncer(Reveil.refuse() ? 'à autoriser dans les réglages du téléphone' : 'pas possible ici'); if (!$('mesure').hidden) reglages();
+    S.notifs = await Reveil.demander(); garder(); if (S.notifs) annoncer('ça sonnera, même appli fermée'); else if (voulu) annoncer(Reveil.refuse() ? 'à autoriser dans les réglages' : 'pas possible ici'); if (!$('mesure').hidden) reglages();
   }
   // ce qui arrive : jamais à la place de ce qui est là, toujours en plus, et ça s'annule
   function accueillir(l, quoi) {
@@ -763,7 +758,7 @@
     const lus = Quand.couper(m, new Date()), doigt = { ...choix }, vu = null, faites = lus.map((lu, k) => creer(lu, m, doigt, vu, k));
     const t = faites[faites.length - 1]; if (dates && !faites.every(x => x.q)) dates = false; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t);
     agi(lus.length > 1 ? lus.length + ' tâches notées' : 'noté', dite);
-    if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'la cloche sonne si l’appli est ouverte'); else autoriser(); } montrerGestes(); { const x = faites.filter(Quand.attend); if (x.length === 1) demanderHeure(x[0]); }
+    if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'sonne si l’appli est ouverte'); else autoriser(); } montrerGestes(); { const x = faites.filter(Quand.attend); if (x.length === 1) demanderHeure(x[0]); }
     // coupé à tort : un mot remet la phrase en une seule tâche
     if (lus.length > 1 || lus[0].sous && lus[0].sous.length > 1) revenirSur(lus.length > 1 ? lus.length + ' tâches' : lus[0].sous.length + ' sous-tâches', t, () => { S.taches = S.taches.filter(x => !faites.includes(x)); derniere = creer(Quand.lire(m, new Date()), m, doigt, vu, 0); }, 'regrouper');
   };
@@ -798,12 +793,12 @@
       surToutes(p => (p ? 'choisies : ' : '') + nom, t => { t[k] = v; if (k === 'tps') delete t.min; if (k === 'imp') delete t.rang; refuser(t, { [k]: v }); }); monte($(x.id).lastChild); return;
     }
     // rien à regarder encore : le signe dit à quoi il sert
-    const quoi = { temps: 'dis le temps que ça prend : 10 minutes', lieu: 'dis où ça se fait : à la maison', energie: 'dis si c’est fatigant, ou facile' }[x.id]; if (!quoi) return;
+    const quoi = { temps: 'dis le temps que ça prend', lieu: 'dis où ça se fait : à la maison', energie: 'dis si c’est fatigant, ou facile' }[x.id]; if (!quoi) return;
     if (!x.classList.contains('pret') && !x.classList.contains('choisi')) { annoncer(quoi); return; }
     clearTimeout(souffle); dire('', ''); $('lu').classList.remove('souffle');
     dates = false; if (x.id === 'lieu') { S.lieu = suivant(S.lieu); } else if (x.id === 'temps') { S.tps = ((S.tps || 0) + 1) % 4; S.min = 0; } else { S.nrj = ((S.nrj || 0) + 1) % 4; }
     garder(); $('liste').scrollTop = 0; vue = ''; montrer(); monte(x.lastChild);
-    if (S.taches.some(t => !t.fait && ici(t) && doute(t))) souffler('pale', S.tps ? 'en pâle : pas la bonne durée, je suppose' : 'en pâle : pas le bon lieu, je suppose', 3, 5200);
+    if (S.taches.some(t => !t.fait && ici(t) && doute(t))) souffler('pale', S.tps ? 'en pâle : autre durée, je crois' : 'en pâle : autre lieu, je crois', 3, 5200);
   };
   // le jour, en écrivant ou pour toutes celles qu'on a choisies
   function jourDuBas() {
@@ -862,7 +857,7 @@
   $('autre').onclick = () => apporter();
   $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver(S.taches), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
   $('reprendre').onclick = () => $('fichier').click();
-  $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const l = Dehors.relire(await f.text()); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l) : annoncer('ce fichier ne vient pas de to do here'); };
+  $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const l = Dehors.relire(await f.text()); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l) : annoncer('ce n’est pas une sauvegarde'); };
   function reglages() {
     $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('poserici').hidden = !Ecran.propose(); $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'ce navigateur ne permet pas d’être prévenu appli fermée.' : ''; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
     const f = S.taches.filter(t => t.fait).sort((a, b) => b.fait - a.fait); $('faites').hidden = !f.length;
@@ -896,7 +891,7 @@
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { passer(); montrer(); arriver(); } });
   // un petit frisson dans la main quand la chose envoyée sera rappelée (selon le téléphone)
-  // sur iPhone, vibrer c'est toucher un interrupteur caché. Ce toucher-là n'est pas celui de la personne : il ne doit rien fermer, rien lâcher, rien choisir.
+  // Sur iPhone, la vibration passe par un interrupteur caché que la page touche elle-même. Ce toucher-là n'en est pas un : sans ça, il refermait la note ouverte en plein geste.
   addEventListener('click', e => { if (e.target.closest && e.target.closest('#frisson')) e.stopImmediatePropagation(); }, true);
   function frisson() { if (!S.vibre) return; try { if (navigator.vibrate) navigator.vibrate(18); else $('frisson').click(); } catch (e) {} }
 

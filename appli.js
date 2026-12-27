@@ -943,7 +943,7 @@
     try { const t = await Quand.lireImages(f, avance); if (!$('apporter').hidden) verifier(t); } catch (e) { montrerImage(); demander('je n’ai pas pu la lire', 'vérifie ta connexion, puis recommence'); } $('photos').value = '';
   };
   $('autre').onclick = () => apporter();
-  $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do here ' + Quand.iso(n) + '.json', Dehors.sauver((S.taches).filter(t => !t.tuto), S.appris), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
+  $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do now ' + Quand.iso(n) + '.json', Dehors.sauver((S.taches).filter(t => !t.tuto), S.appris), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };
   $('reprendre').onclick = () => $('fichier').click();
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const x = await f.text(), l = Dehors.relire(x); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l, '', Dehors.savoir(x)) : annoncer('ce n’est pas une sauvegarde'); };
   function reglages() {

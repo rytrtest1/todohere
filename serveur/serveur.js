@@ -1,4 +1,4 @@
-// Le réveil de To Do Here. Il sait une seule chose : à quelle heure réveiller quel téléphone.
+// Le réveil de To Do Now. Il sait une seule chose : à quelle heure réveiller quel téléphone.
 // Le texte des tâches ne passe jamais ici : le téléphone reçoit un signal vide et retrouve lui-même quoi afficher.
 import { DurableObject } from 'cloudflare:workers';
 

@@ -21,7 +21,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
     const b = await base(), l = await lire(b, 'rappels') || [], dits = await lire(b, 'dits') || [];
     dus = l.filter(x => x.at <= n + 6e4 && x.at > n - 12 * 36e5 && !dits.includes(x.at + '.' + x.le)); await ecrire(b, 'dits', [...dits, ...dus.map(x => x.at + '.' + x.le)].slice(-200)); b.close();
   } catch (_) {}
-  if (!dus.length) dus = [{ titre: 'to do here', corps: 'une chose à faire', le: 0 }]; // le téléphone exige que chaque signal se voie
+  if (!dus.length) dus = [{ titre: 'to do now', corps: 'une chose à faire', le: 0 }]; // le téléphone exige que chaque signal se voie
   await Promise.all(dus.map(x => self.registration.showNotification(x.titre, { body: x.corps || '', tag: String(x.le), icon: 'icone-192.png', lang: 'fr' })));
 })()));
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./'))); });

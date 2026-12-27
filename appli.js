@@ -44,6 +44,11 @@
   // toujours le jour et l'heure : « demain 9 h », « jeudi 18 h »
   const rappelCourt = (r, n) => Quand.direRappel(r, n).replace(/^rappel (?:à )?/, Quand.iso(r) === Quand.iso(n) ? 'aujourd’hui ' : '');
   const DATEH = d => Quand.iso(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  // amener une tâche sous les yeux en ne faisant défiler que la liste. scrollIntoView, sur iPhone, emporte toute la page.
+  function amener(x, doux) {
+    const L = $('liste'), a = L.getBoundingClientRect(), b = x.getBoundingClientRect(), bas = b.bottom - a.bottom + 10, haut = b.top - a.top - 6;
+    const d = haut < 0 || b.height > a.height - 16 ? haut : bas > 0 ? Math.min(bas, haut) : 0; if (Math.abs(d) > 1) L.scrollBy({ top: d, behavior: doux ? 'smooth' : 'auto' });
+  }
   let ouverte = null; // { t, li, fini } : une seule à la fois
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function ligne(t, now, neuve, saut) {
@@ -92,7 +97,7 @@
       if (ouverte) { const o = ouverte; ouverte = null; o.fini(); } // l'autre se referme sur place, la liste se rangera après
       if (jetee) oublier(); ouverte = { t, li, fini, poser: () => { ecrit(); s.textContent = t.mot; ajouter(); date(); }, relire: () => { s.textContent = t.mot; date(); etapes(); } }; garder();
       li.classList.add('ouverte'); li.classList.remove('neuve'); $('liste').classList.add('eteint'); jl.before(so); date(); etapes();
-      li.scrollIntoView({ block: 'nearest', behavior: calme ? 'auto' : 'smooth' }); // ouverte en bas, elle remonte pour se voir entière
+      amener(li, !calme); // ouverte en bas, elle remonte pour se voir entière
     }
     function fini() { ajouter(); jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
 
@@ -107,7 +112,7 @@
       // une liste collée : une ligne, une sous-tâche
       champ.onpaste = e => { const l = e.clipboardData.getData('text/plain').split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean); if (l.length < 2) return; e.preventDefault(); ajouter(); t.sous = [...(t.sous || []), ...l.map(m => ({ m, f: 0 }))]; garderEtapes(); etapes(true); };
       champ.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (champ.value.trim()) { ajouter(); etapes(true); } else fermer(); } else if (e.key === 'Escape') { champ.value = ''; fermer(); } };
-      so.replaceChildren(...l.map(etape), plus); if (viser) { champ.focus(); li.scrollIntoView({ block: 'nearest' }); }
+      so.replaceChildren(...l.map(etape), plus); if (viser) { champ.focus({ preventScroll: true }); amener(champ.parentNode); }
     }
     // « œufs, lait et beurre » tapé d'un coup fait trois lignes
     function ajouter() {
@@ -295,8 +300,8 @@
     document.addEventListener('touchmove', e => { const p = e.touches[0]; if (doigt && Math.hypot(p.clientX - doigt.x, p.clientY - doigt.y) > 10) doigt = null; }, { capture: true, passive: true });
     document.addEventListener('touchcancel', () => { doigt = null; }, true);
     document.addEventListener('touchend', e => { if (!doigt) return; doigt = null; e.preventDefault(); e.stopPropagation(); poser(); }, { capture: true, passive: false });
-    document.addEventListener('mousedown', e => { if (ailleurs(e)) e.preventDefault(); }, true);
-    document.addEventListener('click', e => { if (!ailleurs(e)) return; e.preventDefault(); e.stopPropagation(); poser(); }, true); }
+    let hors = false; document.addEventListener('mousedown', e => { hors = !!ailleurs(e); if (hors) e.preventDefault(); }, true);
+    document.addEventListener('click', e => { if (!ailleurs(e) || e.detail && !hors) return; e.preventDefault(); e.stopPropagation(); poser(); }, true); }
   function vide(combien) { if (cherche) { $('rien').hidden = true; $('liste').hidden = false; return; } const reste = S.taches.some(t => !t.fait); $('rien').hidden = !!combien || !reste; $('liste').hidden = !combien && reste; $('rien').textContent = S.tps || S.nrj ? 'rien à faire ici et maintenant' : 'rien à faire ici'; }
   function poser(id, mot, nom) { const x = $(id); if (!x.firstChild) x.innerHTML = { lieu: REPERE, temps: HORLOGE, energie: ECLAIR }[id] + '<span></span>'; x.lastChild.textContent = mot; x.classList.toggle('choisi', !!mot); x.setAttribute('aria-label', nom + ' : ' + (mot || 'non précisé')); }
   let encours = null; // les trois valeurs de la tâche qu'on écrit ; rien si la bulle est vide
@@ -335,7 +340,7 @@
     let la; $('liste').replaceChildren(...l.flatMap((t, i) => { const x = ligne(t, now, t === neuve, !dates && i && g[i] !== g[i - 1]); if (t === neuve) la = x; if (!dates || i && g[i] === g[i - 1]) return [x]; const y = document.createElement('li'); y.className = 'jourtitre'; y.dataset.le = 'j' + g[i]; y.textContent = Quand.rangee(t.q, now).nom; return [y, x]; })); vide(l.length);
     // chaque tâche glisse de son ancienne place à la nouvelle : on voit où elle part
     if (!calme) for (const x of $('liste').children) { const y = ou[x.dataset.le] - x.offsetTop; if (isNaN(y) && x !== la) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); if (y) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,.72,.2,1)' }); }
-    if (la) la.scrollIntoView({ block: 'nearest' });
+    if (la) amener(la);
   }
   // notée pour un autre lieu, ou trop longue pour maintenant : on ne la voit pas ici, alors le signe en cause dit un instant pourquoi
   let retour;
@@ -539,7 +544,7 @@
     document.execCommand('insertText', false, tete ? l[0] + ' ' + nues.join(', ') : l.join(', ')); });
   mot.onfocus = () => { finirLecon(); guider(); taire(); S.vus.arrivee = 1; if (ouverte) concerner(); };
   // une note est ouverte : ce qu'on écrit ou dit dans la bulle la concerne (« ça prend 15 min », « vendredi »). Elle reste ouverte et se corrige sous les yeux.
-  function concerner() { if (!ouverte) return; ouverte.poser(); derniere = ouverte.t; const li = ouverte.li; setTimeout(() => li.scrollIntoView({ block: 'nearest' }), 60); pret(); }
+  function concerner() { if (!ouverte) return; ouverte.poser(); derniere = ouverte.t; const li = ouverte.li; setTimeout(() => amener(li), 60); pret(); }
   $('bulle').addEventListener('pointerdown', taire, true); $('moment').addEventListener('pointerdown', taire, true);
   mot.oninput = () => { taire(); clearTimeout(souffle); $('lu').classList.remove('souffle'); if (jetee) oublier(); if (!cherche) S.brouillon = mot.value; garder(); pret(); if (cherche) montrer(); };
   $('bulle').onsubmit = e => {
@@ -660,7 +665,18 @@
   };
 
   const vv = window.visualViewport;
-  if (vv) vv.addEventListener('resize', () => { const k = Math.max(0, innerHeight - vv.height - vv.offsetTop); $('appli').style.bottom = k > 60 ? k + 'px' : ''; if (ouverte) setTimeout(() => { const x = document.activeElement; if (ouverte && (x === mot || ouverte.li.contains(x))) (x !== mot && x.closest('.etape') || ouverte.li).scrollIntoView({ block: 'nearest' }); }, 60); });
+  // L'iPhone pousse la page vers le haut quand le clavier s'ouvre, et ne la redescend pas toujours. L'appli se cale donc exactement sur ce qui se voit : du haut de l'écran au clavier.
+  const tape = () => { const x = document.activeElement; return !!x && (x.isContentEditable || x.tagName === 'TEXTAREA' || x.tagName === 'INPUT' && x.type === 'text'); };
+  function caler() {
+    if (!vv || vv.scale > 1.01) return; const A = $('appli').style, haut = Math.max(0, vv.offsetTop), ferme = !tape();
+    if (ferme && (haut || scrollY)) scrollTo(0, 0);
+    const y = haut ? haut + 'px' : ''; A.top = y; $('bord').style.top = y; A.bottom = ferme ? haut ? -haut + 'px' : '' : 'auto'; A.height = ferme ? '' : vv.height + 'px';
+    const x = document.activeElement; if (!ferme && ouverte && (x === mot || ouverte.li.contains(x))) amener(x !== mot && x.closest('.etape') || ouverte.li);
+  }
+  if (vv) {
+    vv.addEventListener('resize', caler); vv.addEventListener('scroll', caler); addEventListener('scroll', caler);
+    document.addEventListener('focusin', caler); document.addEventListener('focusout', () => { for (const t of [0, 120, 450]) setTimeout(caler, t); });
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { passer(); montrer(); arriver(); } });
   // un petit frisson dans la main quand la chose envoyée sera rappelée (selon le téléphone)
   function frisson() { if (!S.vibre) return; try { if (navigator.vibrate) navigator.vibrate(18); else $('frisson').click(); } catch (e) {} }

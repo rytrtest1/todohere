@@ -52,9 +52,9 @@
   // un temps ou une énergie choisis en haut : on veut voir ce genre de choses-là. Les autres crans se cachent, et ce qui n'a pas été précisé reste, plus bas.
   // « court » : les courtes. « 20 min », réglé en glissant : tout ce qui tient en vingt minutes.
   const NOMINAL = [0, 10, 30, 90], tient = t => S.min ? (t.min || NOMINAL[t.tps]) <= S.min : t.tps === S.tps;
-  const trop = t => S.lieu && t.ou && t.ou !== S.lieu ? 'lieu' : S.tps && t.tps && !tient(t) ? 'temps' : S.nrj && t.nrj && t.nrj !== S.nrj ? 'energie' : null, ici = t => !trop(t), doute = (t, g = supposer(t)) => !!(S.tps && g.tps && !tient(g) || S.lieu && g.ou && g.ou !== S.lieu), accord = t => { const g = supposer(t); if (doute(t, g)) return -1; return (S.tps && (t.tps || g.tps) && tient(t.tps ? t : g) ? 1 : 0) + (S.nrj && t.nrj === S.nrj ? 1 : 0) + (S.lieu && (t.ou || g.ou) === S.lieu ? 1 : 0); };
+  const trop = t => S.lieu && t.ou && t.ou !== S.lieu ? 'lieu' : S.tps && t.tps && !tient(t) ? 'temps' : S.nrj && t.nrj && t.nrj !== S.nrj ? 'energie' : null, ici = t => !trop(t), doute = (t, g = supposer(t)) => !!(S.tps && g.tps && !tient(g) || S.lieu && g.ou && g.ou !== S.lieu || S.nrj && g.nrj && g.nrj !== S.nrj), accord = t => { const g = supposer(t); if (doute(t, g)) return -1; return (S.tps && (t.tps || g.tps) && tient(t.tps ? t : g) ? 1 : 0) + (S.nrj && (t.nrj || g.nrj) === S.nrj ? 1 : 0) + (S.lieu && (t.ou || g.ou) === S.lieu ? 1 : 0); };
   // ce qu'on a dit peut cacher ; ce que l'appli suppose peut faire monter, ou pâlir en bas de la liste filtrée, jamais cacher. Refusé une fois, elle ne le suppose plus.
-  const refuser = (t, o) => { for (const k of ['tps', 'ou', 'imp']) if (k in o && !o[k]) (t.non ??= {})[k] = 1; };
+  const refuser = (t, o) => { for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o && !o[k]) (t.non ??= {})[k] = 1; };
   const partie = t => t.fait && !depart && Date.now() - t.fait > 800; // faite : elle se raye, puis s'en va
   const prochain = (t, now) => { const d = Quand.rappel(t, now); return d && +d > +now ? d : null; };
   // toujours le jour et l'heure : « demain 9 h », « jeudi 18 h »
@@ -91,12 +91,12 @@
        son.style.visibility = voirSon ? '' : 'hidden';
       son.setAttribute('aria-pressed', !!r); son.setAttribute('aria-label', r ? 'couper le rappel' : attend ? 'choisir l’heure du rappel' : 'me le rappeler'); son.classList.toggle('attend', attend);
       const g = t.fait ? {} : supposer(t), gris = (x, k) => x.classList.toggle('devine', k in g), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } x.classList.toggle('devine', k in g); if (k === 'tps' && !t.fait) dureeAuDoigt(x, () => ({ min: t.min, tps: t.tps || g.tps }), m => { minuter(m); vue = ''; montrer(t); agi(direMin(m)); }); return x; };
-      gris(tp, 'tps'); gris(ou, 'ou'); gris(im, 'imp');
+      gris(tp, 'tps'); gris(ou, 'ou'); gris(nr, 'nrj'); gris(im, 'imp');
       // dans la liste, on ne lit que ce qui l'a fait monter
-      dv.replaceChildren(...(t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), S.tps && g.tps && bout(Quand.MOT_T[g.tps], 'tps'), S.lieu && g.ou && bout(g.ou, 'ou')].filter(Boolean)));
+      dv.replaceChildren(...(t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), S.tps && g.tps && bout(Quand.MOT_T[g.tps], 'tps'), S.lieu && g.ou && bout(g.ou, 'ou'), S.nrj && g.nrj && bout(Quand.MOT_N[g.nrj], 'nrj')].filter(Boolean)));
       im.innerHTML = FORT; im.append('important'); im.setAttribute('aria-label', t.imp ? 'important' : g.imp ? 'important, supposé' : 'pas important');
       tp.innerHTML = HORLOGE; tp.append(Quand.direTemps(t) || Quand.MOT_T[g.tps || 0] || 'durée'); tp.setAttribute('aria-pressed', !!t.tps); tp.setAttribute('aria-label', 'temps : ' + (Quand.direTemps(t) || 'non précisé'));
-      nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!t.nrj); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || 0] || 'non précisée'));
+      nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || g.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!t.nrj); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || 0] || 'non précisée'));
       im.setAttribute('aria-pressed', !!t.imp);
       ou.innerHTML = REPERE; ou.append(t.ou || g.ou || 'lieu'); ou.setAttribute('aria-pressed', !!t.ou); ou.setAttribute('aria-label', 'où ça se fait : ' + (t.ou || 'partout'));
       const regle = t.r || t.rAvant; bo.hidden = !regle;
@@ -176,7 +176,7 @@
     // temps et énergie : rien, puis un cran à chaque toucher, puis rien
     const minuter = m => { t.tps = classeDe(m); if (m) t.min = m; else delete t.min; refuser(t, { tps: t.tps }); garder(); }; dureeAuDoigt(tp, () => ({ min: t.min, tps: t.tps || supposer(t).tps }), m => { minuter(m); date(); });
     tp.onclick = e => { e.stopPropagation(); t.tps = ((t.tps || supposer(t).tps || 0) + 1) % 4; refuser(t, { tps: t.tps }); delete t.min; t.cran = 1; garder(); date(); };
-    nr.onclick = e => { e.stopPropagation(); t.nrj = ((t.nrj || 0) + 1) % 4; t.cran = 1; garder(); date(); };
+    nr.onclick = e => { e.stopPropagation(); t.nrj = ((t.nrj || supposer(t).nrj || 0) + 1) % 4; refuser(t, { nrj: t.nrj }); t.cran = 1; garder(); date(); };
     ou.onclick = e => { e.stopPropagation(); t.ou = suivant(t.ou || supposer(t).ou); refuser(t, { ou: t.ou }); t.main = 1; garder(); date(); };
     im.onclick = e => { e.stopPropagation(); t.imp = !(t.imp || supposer(t).imp); refuser(t, { imp: t.imp }); delete t.rang; garder(); date(); };
     // toucher le texte le corrige
@@ -206,7 +206,7 @@
     z.onclick = e => { if (t.fait || !la() && ouverte) return; e.stopPropagation(); if (la()) { ecrit(); s.textContent = t.mot; } const q = t.q; reglerQuand({ li, j: q && (q.du || q.j), h: q && !q.dit ? q.h : '', dit: q && q.dit, sans: q && 'sans date', fini: (j, h) => { poserJour(t, j, h); garder(); date(); if (!la()) { vue = ''; montrer(t); agi(t.q ? Quand.direJour(t, new Date()) : 'sans date'); } } }); };
     // toucher ce qui est écrit sous une tâche : les choix s'écrivent à la même place. Toucher ailleurs, et tout redevient comme avant.
     function choisirIci(k) {
-      const g = supposer(t), l = k === 'imp' ? [['garder important', true], ['enlever', false]] : k === 'tps' ? [1, 2, 3].map(x => [Quand.MOT_T[x], x]) : ['maison', 'travail', 'dehors'].map(x => [x, x]), a = k === 'tps' && t.min ? null : t[k] || g[k];
+      const g = supposer(t), l = k === 'imp' ? [['garder important', true], ['enlever', false]] : k === 'tps' ? [1, 2, 3].map(x => [Quand.MOT_T[x], x]) : k === 'nrj' ? [1, 2, 3].map(x => [Quand.MOT_N[x], x]) : ['maison', 'travail', 'dehors'].map(x => [x, x]), a = k === 'tps' && t.min ? null : t[k] || g[k];
       proposer(l.map(([dit, v]) => [dit, () => { t[k] = v; if (k === 'tps') delete t.min; if (k === 'imp' && !v) delete t.rang; refuser(t, { [k]: v }); frisson(); garder(); vue = ''; montrer(t); agi(k === 'imp' ? v ? 'important' : 'pas important' : dit); }, v === a]));
     }
     // des mots à toucher à la place de ce qui est écrit : [mot, ce qu'il fait, choisi]. Toucher ailleurs : sinon.
@@ -491,11 +491,11 @@
     // en écrivant, ce qu'on sait de la tâche ; bulle vide, sous quel angle on regarde la liste
     const tous = !encours && choisies ? communes() : null, x = encours || tous || S, t = !!(encours || tous), g = encours ? supposer(x) : {}; poser('lieu', (t ? x.ou || g.ou : x.lieu) || '', t ? 'où ça se fait' : 'où tu es', 'ou' in g);
     poser('temps', Quand.direTemps(x) || Quand.MOT_T[g.tps || 0], t ? 'le temps que ça prend' : 'le temps que tu as', 'tps' in g);
-    poser('energie', Quand.MOT_N[x.nrj || 0], t ? 'l’énergie que ça demande' : 'l’énergie que tu as');
+    poser('energie', Quand.MOT_N[x.nrj || g.nrj || 0], t ? 'l’énergie que ça demande' : 'l’énergie que tu as', 'nrj' in g);
     poser('date', '', t ? 'le jour' : 'les jours prévus'); $('date').classList.toggle('choisi', t && !!x.q); $('date').setAttribute('aria-label', t ? x.q ? 'le jour : ' + Quand.direJour(x, new Date()) : 'choisir un jour' : dates ? 'revenir à la liste' : 'les jours prévus');
     poser('fort', t && (x.imp || g.imp) ? 'important' : '', 'important', 'imp' in g); $('fort').classList.toggle('tenu', t && 'imp' in choix);
     // en attente, s'il y a de quoi filtrer ; en veille sinon
-    const pret_ = { temps: false, lieu: false, energie: false }; if (!t) for (const y of S.taches) { if (y.fait) continue; const h = supposer(y); pret_.temps ||= !!(y.tps || h.tps); pret_.lieu ||= !!(y.ou || h.ou); pret_.energie ||= !!y.nrj; }
+    const pret_ = { temps: false, lieu: false, energie: false }; if (!t) for (const y of S.taches) { if (y.fait) continue; const h = supposer(y); pret_.temps ||= !!(y.tps || h.tps); pret_.lieu ||= !!(y.ou || h.ou); pret_.energie ||= !!(y.nrj || h.nrj); }
     for (const k in pret_) $(k).classList.toggle('pret', pret_[k]);
     // filtrée : en haut ce qui manque, en bas le signe allumé dit pourquoi. La croix remet tout.
     const f = !dates && !cherche && (S.tps || S.lieu || S.nrj), n = f ? S.taches.filter(t => !t.fait && trop(t)).length : 0; $('averti').hidden = !n; if (choisies) $('compte_').firstChild.textContent = combien(choisies.size); if (!n) depli = false; const dn = $('deplier'); dn.firstChild.textContent = n + (n > 1 ? ' tâches cachées' : ' tâche cachée'); dn.setAttribute('aria-expanded', depli);
@@ -543,7 +543,7 @@
   function montrer(neuve) {
     signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? dansLeJour(Quand.trier(datees(), now).map(t => [Quand.rangee(t.q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99') ).map(x => x[1]), now) : q ? Quand.trier(S.taches.filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(S.taches.filter(t => ici(t) && !partie(t)), now).map((t, i) => [Quand.groupe(t, now), accord(t), i, t]).sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[2] - b[2]).map(x => x[3]), now); if (depli && !dates && !cherche) l.unshift(...Quand.trier(filtrees(), now)); const g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(t.q, now)) : q ? !!t.fait : trop(t) ? 'x' : Quand.groupe(t, now)); if (tenue) return;
     const cle = i => dates ? 'j' + g[i] : 'g' + g[i], titre = i => (dates || !q && !cherche && g[i] !== 'x') && (!i || g[i] !== g[i - 1]); if (neuve) { const i = l.indexOf(neuve); if (i >= 0 && !cherche && plie(cle(i))) plierGroupe(cle(i), false); }
-    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, t.tps, t.ou, t.non, restes(t), montrees(t), dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
+    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, t.tps, t.ou, t.nrj, t.non, restes(t), montrees(t), dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
     if (v === vue || ouverte) return; vue = v;
     const pose_ = lachee, ou = pose_ ? pose_.ou : places(); lachee = null;
     let la; $('liste').replaceChildren(...l.flatMap((t, i) => {
@@ -791,7 +791,7 @@
     if (encours) { // on écrit : le toucher désigne la tâche en cours, le clavier reste ouvert
       const g = supposer(encours), k = { lieu: 'ou', temps: 'tps', energie: 'nrj', fort: 'imp' }[x.id]; if (!k) return;
       dites[k] = disait[k];
-      if (k === 'ou') choix.ou = suivant(encours.ou || g.ou); else if (k === 'tps') { choix.tps = ((encours.tps || g.tps || 0) + 1) % 4; choix.min = 0; } else if (k === 'nrj') choix.nrj = ((encours.nrj || 0) + 1) % 4; else choix.imp = !(encours.imp || g.imp);
+      if (k === 'ou') choix.ou = suivant(encours.ou || g.ou); else if (k === 'tps') { choix.tps = ((encours.tps || g.tps || 0) + 1) % 4; choix.min = 0; } else if (k === 'nrj') choix.nrj = ((encours.nrj || g.nrj || 0) + 1) % 4; else choix.imp = !(encours.imp || g.imp);
       pret(); monte(x.lastChild); return;
     }
     if (choisies) { // un signe vaut pour toutes celles qu'on a choisies
@@ -805,7 +805,7 @@
     clearTimeout(souffle); dire('', ''); $('lu').classList.remove('souffle');
     dates = false; if (x.id === 'lieu') { S.lieu = suivant(S.lieu); } else if (x.id === 'temps') { S.tps = ((S.tps || 0) + 1) % 4; S.min = 0; } else { S.nrj = ((S.nrj || 0) + 1) % 4; }
     garder(); $('liste').scrollTop = 0; vue = ''; montrer(); monte(x.lastChild);
-    if (S.taches.some(t => !t.fait && ici(t) && doute(t))) souffler('pale', S.tps ? 'en pâle : autre durée, je crois' : 'en pâle : autre lieu, je crois', 3, 5200);
+    if (S.taches.some(t => !t.fait && ici(t) && doute(t))) souffler('pale', 'en pâle : ' + ({ temps: 'autre durée', lieu: 'autre lieu', energie: 'autre énergie' }[x.id] || 'autre chose') + ', je crois', 3, 5200);
   };
   // le jour, en écrivant ou pour toutes celles qu'on a choisies
   function jourDuBas() {

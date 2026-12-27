@@ -27,6 +27,11 @@
     if (!S.vus.bas) { S.vus.bas = 1; S.taches.forEach(menue); }
     // les rappels d'avant gardent leur heure, écrite noir sur blanc
     if (!S.vus.dites) { S.vus.dites = 1; for (const t of S.taches) if (Quand.attend({ ...t, fait: null }) && !t.al) { const d = Quand.ancien({ ...t, fait: null }, n); if (d) t.al = { j: Quand.iso(d), h: DATEH(d).slice(11) }; } }
+    // un évènement passé n'est plus à faire : il s'efface le lendemain ; s'il revient, on passe au prochain. Dit important, il reste.
+    S.taches = S.taches.filter(t => {
+      if (t.fait || !t.q || t.q.j >= j || !Quand.evenement(t)) return true; if (!t.r) return false;
+      for (let k = 0; k < 400 && !t.fait && t.q.j < j; k++) { t.fait = +new Date(t.q.j + 'T12:00'); Quand.renouveler(t, n); } return !t.fait;
+    });
     // un jour choisi puis passé : la chose revient sans date, sans reproche. Une limite, une heure précise, un rappel ou l'important restent en haut.
     for (const t of S.taches) if (!t.fait && t.q && !t.r && t.q.j < j && !t.q.avant && !t.q.dici && !(t.q.h && !t.q.dit) && !t.rappel && !t.al && !t.imp && !supposer(t).imp) { t.eu = t.q.j; t.q = null; delete t.rang; delete t.fixe; }
     S.taches = S.taches.filter(t => !t.fait || jour(t.fait) === j);

@@ -1,6 +1,6 @@
 {
   const $ = i => document.getElementById(i), CLE = 'to-do-here', JOUR = 864e5;
-  const neuf = () => ({ v: 1, vus: {}, matin: 9, vibre: true, deplie: false, lieu: null, tps: 0, nrj: 0, vu: 0, taches: [], brouillon: '' });
+  const neuf = () => ({ v: 1, vus: {}, matin: 9, vibre: true, lieu: null, tps: 0, nrj: 0, vu: 0, taches: [], brouillon: '' });
   let S = neuf();
   try { const x = JSON.parse(localStorage.getItem(CLE) || 'null'); if (x && x.v === 1) { S = x; } } catch (e) {}
   S.vus ??= {}; S.matin ??= 9; S.vibre ??= true; S.notifs ??= false; Quand.regler({ matin: String(S.matin).padStart(2, '0') + ':00' });
@@ -34,7 +34,7 @@
   const FLECHE = '<svg viewBox="0 0 25 25" aria-hidden="true"><path d="M4 2v9.5a5 5 0 0 0 5 5h13M16.5 11l5.5 5.5-5.5 5.5"/></svg>';
   const reste = t => (t.sous || []).filter(x => t.fait || !x.f).length;
   // montrées : toutes avec le bouton du bas, ou une seule en touchant sa flèche ; et, en cherchant, celles où est le mot
-  const montrees = t => !!t.sous && !t.fait && (cherche && mot.value.trim() ? t.sous.some(x => trouve({ mot: x.m }, mot.value.trim())) : t.dep ?? !!S.deplie);
+  const montrees = t => !!t.sous && !t.fait && (cherche && mot.value.trim() ? t.sous.some(x => trouve({ mot: x.m }, mot.value.trim())) : !!t.dep);
   const nommer = t => (t.mot + ' ' + restes(t)).trim();
   const TOUR = [null, 'travail', 'dehors', 'maison'], suivant = l => TOUR[(TOUR.indexOf(l || null) + 1) % 4], REPERE = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 16.2c3-3.1 4.9-5.7 4.9-8.2a4.9 4.9 0 0 0-9.8 0c0 2.5 1.9 5.1 4.9 8.2z"/><path d="M9.5 6.6a1.5 1.5 0 1 0 .01 0z"/></svg>';
   // un temps ou une énergie choisis en haut : on veut voir ce genre de choses-là. Les autres crans se cachent, et ce qui n'a pas été précisé reste, plus bas.
@@ -61,7 +61,7 @@
     const propose = n => prochain({ ...t, rappel: true, depuis: +n, fixe: 0, al: null }, n) || new Date(Math.ceil((+n + 36e5) / 9e5) * 9e5); // le moment qu'on aurait choisi, à changer
     const date = () => {
       const n = new Date(), r = prochain(t, n), o = la();
-      i.textContent = t.q ? (o ? Quand.direJour(t, n) : Quand.direTout(t, n)) : 'date'; z.hidden = !t.q && !o; z.classList.toggle('pose', !!t.q); jour.setAttribute('aria-label', t.q ? 'changer la date' : 'donner une date');
+      i.textContent = t.q ? (o ? Quand.direJour(t, n) : dates && !t.fait ? Quand.direDedans(t) : Quand.direTout(t, n)) : 'date'; z.hidden = !o && (!t.q || !i.textContent); z.classList.toggle('pose', !!t.q); jour.setAttribute('aria-label', t.q ? 'changer la date' : 'donner une date');
       const k = reste(t); re.innerHTML = k ? FLECHE : ''; if (k) { re.append(k); re.setAttribute('aria-label', k + (k > 1 ? ' sous-tâches' : ' sous-tâche')); re.setAttribute('aria-expanded', montrees(t)); } li.classList.toggle('dep', montrees(t));
       // la cloche à côté de la date : on la touche pour couper ou remettre, sans ouvrir la tâche
       const voirSon = !t.fait && (r || t.rappel === false);
@@ -79,7 +79,7 @@
       if (document.activeElement !== qd) qd.value = DATEH(r || propose(n));
       if (document.activeElement !== jour) jour.value = t.q ? t.q.j : ''; };
     date();
-    const g = Quand.groupe(t, now);
+    const g = dates ? 2 : Quand.groupe(t, now);
     const voir = () => { li.className = (t.fait ? 'fait' : g === 1 ? 'proche' : g === 4 ? 'loin' : '') + (neuve ? ' neuve' : '') + (saut ? ' saut' : '') + (montrees(t) ? ' dep' : ''); b.setAttribute('aria-checked', !!t.fait); jour.disabled = !!t.fait; date(); };
     li.insertAdjacentHTML('beforeend', VA + JETTE); glisser(li, { libre: () => (!ouverte || la()) && !tenue, faire: () => b.onclick(), jeter: () => supprimer(t) }); tenir(li, t); li.faire = () => b.onclick();
     b.onclick = () => {
@@ -130,7 +130,7 @@
       p.onpaste = s.onpaste; p.onblur = () => { if (!p.hasAttribute('contenteditable')) return; p.removeAttribute('contenteditable'); const m = p.textContent.trim().replace(/\s+/g, ' '); if (!m) jeter(); else { x.m = p.textContent = m; garderEtapes(); } };
       return r;
     }
-    re.onclick = e => { if (ouverte) return; e.stopPropagation(); t.dep = !montrees(t); if (t.dep === !!S.deplie) delete t.dep; garder(); vue = ''; montrer(); };
+    re.onclick = e => { if (ouverte) return; e.stopPropagation(); t.dep = !montrees(t); if (!t.dep) delete t.dep; garder(); vue = ''; montrer(); };
 
     ev.onclick = async e => { e.stopPropagation(); ecrit(); s.textContent = t.mot; ajouter(); const x = await Dehors.envoyer(t, new Date()); garder(); if (x) annoncer({ envoyé: 'envoyé', copié: 'copié, à coller dans un message', refusé: 'ce téléphone ne laisse pas copier' }[x]); };
     // la cloche : couper le rappel, ou en demander un
@@ -227,7 +227,7 @@
   function tenir(li, t) {
     let attente, x0, y0;
     li.addEventListener('pointerdown', e => {
-      if (ouverte || cherche || t.fait || !e.isPrimary || e.button || e.target.closest('.son')) return; x0 = e.clientX; y0 = e.clientY; clearTimeout(attente);
+      if (ouverte || cherche || dates || t.fait || !e.isPrimary || e.button || e.target.closest('.son')) return; x0 = e.clientX; y0 = e.clientY; clearTimeout(attente);
       attente = setTimeout(() => {
         if (!li.isConnected || !pose || ouverte) return; const now = new Date(), k = cleRang(t, now), autour = [...$('liste').children].filter(x => { const y = S.taches.find(z => z.le == x.dataset.le); return y && !y.fait && cleRang(y, now) === k; });
         if (autour.length < 2) return; frisson(); tenue = { li, t, autour, y0, i: autour.indexOf(li), vers: autour.indexOf(li), h: li.offsetHeight, haut: autour.map(x => x.offsetTop), bas: autour.map(x => x.offsetTop + x.offsetHeight), sy: $('liste').scrollTop };
@@ -296,20 +296,29 @@
   const plat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[’`´]/g, "'").toLowerCase();
   const trouve = (t, q) => { const s = plat(t.mot + ' ' + (t.sous || []).map(x => x.m).join(' ') + ' ' + (t.ou || '') + ' ' + (t.q ? Quand.direTout(t, new Date()) : '')); return plat(q).split(/\s+/).every(m => s.includes(m)); };
   function chercher(oui) {
-    if (oui === cherche) return; fermer(); if (oui) { taire(); garde = mot.value; } cherche = oui; mot.value = oui ? '' : garde; mot.placeholder = oui ? 'chercher' : nomVu; mot.enterKeyHint = oui ? 'search' : 'done'; $('loupe').classList.toggle('choisi', oui); $('loupe').setAttribute('aria-label', oui ? 'arrêter de chercher' : 'chercher'); $('appli').classList.toggle('cherche', oui);
+    if (oui === cherche) return; fermer(); dates = false; if (oui) { taire(); garde = mot.value; } cherche = oui; mot.value = oui ? '' : garde; mot.placeholder = oui ? 'chercher' : nomVu; mot.enterKeyHint = oui ? 'search' : 'done'; $('loupe').classList.toggle('choisi', oui); $('loupe').setAttribute('aria-label', oui ? 'arrêter de chercher' : 'chercher'); $('appli').classList.toggle('cherche', oui);
     if (oui) { mot.focus(); } else mot.blur(); pret(); vue = ''; montrer();
   }
   $('loupe').onclick = e => { e.stopPropagation(); if (ouverte) return fermer(); chercher(!cherche); };
   $('loupe').onmousedown = e => { if (cherche) e.preventDefault(); };
   // les listes : groupées sur une ligne, ou dépliées, chaque chose avec son rond. Le signe n'est là que s'il y a une liste.
-  function plier() { $('loupe').hidden = !cherche && !S.taches.length; const b = $('plier'), a = S.taches.some(t => !t.fait && t.sous && ici(t)); b.hidden = !a; $('liste').classList.toggle('deplie', !!S.deplie); b.classList.toggle('choisi', !!S.deplie); b.setAttribute('aria-pressed', !!S.deplie); b.setAttribute('aria-label', S.deplie ? 'replier les sous-tâches' : 'montrer toutes les sous-tâches'); }
-  $('plier').onclick = e => { if (ouverte) return; e.stopPropagation(); S.deplie = !S.deplie; for (const t of S.taches) delete t.dep; garder(); vue = ''; montrer(); souffler('plier ' + S.deplie, S.deplie ? 'toutes les sous-tâches' : 'sous-tâches repliées', 2); };
+  // Les dates : rien que les jours où quelque chose est prévu, dans l'ordre. Tous les lieux, toutes les énergies : c'est pour voir venir, pas pour faire maintenant.
+  let dates = false;
+  const datees = () => S.taches.filter(t => t.q && !partie(t));
+  function voirDates(oui) {
+    if (oui === dates) return; fermer(); if (oui && cherche) chercher(false); dates = oui; mot.blur(); vue = ''; montrer(); $('liste').scrollTop = 0;
+  }
+  $('dates').onclick = e => { e.stopPropagation(); voirDates(!dates); };
+  function signes() {
+    if (dates && !datees().length) dates = false; $('loupe').hidden = !cherche && !S.taches.length; $('dates').hidden = !dates && !datees().length;
+    $('dates').classList.toggle('choisi', dates); $('dates').setAttribute('aria-label', dates ? 'revenir à la liste' : 'les dates'); $('appli').classList.toggle('dates', dates);
+  }
   function montrer(neuve) {
-    moment(); plier(); const now = new Date(), q = cherche && mot.value.trim(), l = q ? Quand.trier(S.taches.filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(S.taches.filter(t => ici(t) && !partie(t)), now).map((t, i) => [accord(t), i, t]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), now), g = l.map(t => q ? !!t.fait : accord(t) + '.' + Quand.groupe(t, now)); if (tenue) return;
-    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, restes(t), montrees(t)]).concat(S.taches.length ? [] : [''], q || ''));
+    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? Quand.trier(datees(), now).sort((a, b) => a.q.j < b.q.j ? -1 : a.q.j > b.q.j ? 1 : (a.q.h || '99').localeCompare(b.q.h || '99')) : q ? Quand.trier(S.taches.filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(S.taches.filter(t => ici(t) && !partie(t)), now).map((t, i) => [accord(t), i, t]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]), now), g = l.map(t => dates ? t.q.j : q ? !!t.fait : accord(t) + '.' + Quand.groupe(t, now)); if (tenue) return;
+    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, restes(t), montrees(t), dates]).concat(S.taches.length ? [] : [''], q || ''));
     if (v === vue || ouverte) return; vue = v;
     const ou = {}; for (const x of $('liste').children) ou[x.dataset.le] = x.offsetTop;
-    let la; $('liste').replaceChildren(...l.map((t, i) => { const x = ligne(t, now, t === neuve, i && g[i] !== g[i - 1]); if (t === neuve) la = x; return x; })); vide(l.length);
+    let la; $('liste').replaceChildren(...l.flatMap((t, i) => { const x = ligne(t, now, t === neuve, !dates && i && g[i] !== g[i - 1]); if (t === neuve) la = x; if (!dates || i && g[i] === g[i - 1]) return [x]; const y = document.createElement('li'); y.className = 'jourtitre'; y.dataset.le = 'j' + t.q.j; y.textContent = Quand.direDate(t.q.j, now); return [y, x]; })); vide(l.length);
     // chaque tâche glisse de son ancienne place à la nouvelle : on voit où elle part
     if (!calme) for (const x of $('liste').children) { const y = ou[x.dataset.le] - x.offsetTop; if (isNaN(y) && x !== la) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); if (y) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,.72,.2,1)' }); }
     if (la) la.scrollIntoView({ block: 'nearest' });
@@ -318,7 +327,7 @@
   let retour;
   const monte = x => { if (!calme) x.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); };
   function recu(t) {
-    clearTimeout(retour); const k = trop(t); moment(); if (!k) return;
+    clearTimeout(retour); const k = trop(t); moment(); if (!k || dates) return;
     poser(k, k === 'lieu' ? t.ou : k === 'temps' ? Quand.MOT_T[t.tps] : Quand.MOT_N[t.nrj], ''); retour = setTimeout(moment, 1400); monte($(k).lastChild);
   }
 
@@ -438,7 +447,7 @@
     { signe: 'energie', dit: 'il te reste peu d’énergie', touche: 'touche l’éclair', fait: () => { S.nrj = 1; }, puis: 'le reste attend' },
     { signe: 'lieu', dit: 'et tu es à la maison', touche: 'touche le lieu', fait: () => { S.lieu = 'maison'; }, puis: 'voilà ce que tu peux faire\nici et maintenant', long: 3600 }];
   async function apprendre() {
-    if (lecon) return; fermer(); oublier(); clearTimeout(souffle); clearTimeout(geste); dire('', ''); $('lu').classList.remove('souffle');
+    if (lecon) return; fermer(); dates = false; oublier(); clearTimeout(souffle); clearTimeout(geste); dire('', ''); $('lu').classList.remove('souffle');
     const moi = lecon = { vraie: S, suite: null }, la = () => lecon === moi, n = Date.now(); let presse;
     // une phrase reste le temps d'être lue ; toucher n'importe où va plus vite
     const lue = ms => new Promise(ok => { const t = setTimeout(ok, ms); moi.suite = () => { clearTimeout(t); ok(); }; });
@@ -502,7 +511,7 @@
   function montrerGestes() {
     clearTimeout(geste); if (S.vus.gestes || !S.taches.length) return;
     geste = setTimeout(async () => {
-      const li = $('liste').querySelector('li:not(.fait)'); if (!li || ouverte || mot.value.trim() || pose || document.hidden || !$('mesure').hidden) return montrerGestes();
+      const li = $('liste').querySelector('li:not(.fait):not(.jourtitre)'); if (!li || dates || ouverte || mot.value.trim() || pose || document.hidden || !$('mesure').hidden) return montrerGestes();
       const signe = [...li.querySelectorAll(':scope > .geste')]; const va = async (x, k, dit) => { li.classList.add('rend'); li.style.setProperty('--x', x + 'px'); signe[k].style.transition = 'opacity .3s'; signe[k].style.opacity = 1; $('lu').classList.add('souffle'); dire('', dit); await attendre(1500); if (pose) return; li.style.setProperty('--x', '0px'); signe[k].style.opacity = 0; await attendre(520); };
       S.vus.gestes = 1; garder(); clearTimeout(souffle);
       await va(58, 0, 'glisser à droite : fait'); if (li.isConnected && !ouverte && !mot.value.trim()) await va(-58, 1, 'glisser à gauche : supprimer');
@@ -529,7 +538,7 @@
       const avant = qui.q; if ('q' in r) { qui.r = regle(r, qui); if (r.q) qui.q = rejoindre(r, qui); else { qui.q = null; qui.sans = 1; } }
       if (r.tps) qui.tps = r.tps; if (r.nrj) qui.nrj = r.nrj; if ('ou' in r) { qui.ou = r.ou; } if ('imp' in r) qui.imp = r.imp; if ('rappel' in r) qui.rappel = r.rappel; if (r.al) qui.al = r.al; else if (r.q) Quand.decaler(qui, avant); if ('q' in r || 'rappel' in r) qui.depuis = Date.now(); delete qui.fixe; if (prochain(qui, new Date())) { frisson(); if ('q' in r || 'rappel' in r) autoriser(); }
       if (Object.keys(choix).length) { Object.assign(qui, choix); }
-      mot.value = S.brouillon = ''; pret(); garder(); if (ouverte) { ouverte.relire(); return; } montrer(qui); recu(qui); return;
+      mot.value = S.brouillon = ''; pret(); garder(); if (ouverte) { ouverte.relire(); return; } if (!qui.q) dates = false; montrer(qui); recu(qui); return;
     }
     const vise = viser(m) || rejoint(m);
     if (vise) { // dans la liste d'une tâche qui existe déjà
@@ -545,7 +554,7 @@
     }
     fermer(); // autre chose : une nouvelle tâche
     const lus = Quand.couper(m, new Date()), doigt = { ...choix }, vu = posee, faites = lus.map((lu, k) => creer(lu, m, doigt, vu, k));
-    const t = faites[faites.length - 1]; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t); recu(t);
+    const t = faites[faites.length - 1]; if (dates && !faites.every(x => x.q)) dates = false; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t); recu(t);
     if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'la cloche sonne si l’appli est ouverte'); else autoriser(); } montrerGestes();
     // coupé à tort : un mot remet la phrase en une seule tâche
     if (lus.length > 1 || lus[0].sous && lus[0].sous.length > 1) revenirSur(lus.length > 1 ? lus.length + ' tâches' : lus[0].sous.length + ' sous-tâches', t, () => { S.taches = S.taches.filter(x => !faites.includes(x)); derniere = creer(Quand.lire(m, new Date()), m, doigt, vu, 0); }, 'regrouper');

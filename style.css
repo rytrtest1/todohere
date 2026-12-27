@@ -202,12 +202,14 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 /* les listes dépliées : les mêmes ronds, un cran plus loin que ceux des tâches */
 li.dep:not(.fait) .sous:not(:empty){display:block;margin:2px 0 4px}
 li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
-#plier{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
-#plier svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#plier path{stroke-width:inherit}
-#plier.choisi{color:var(--encre)}#tete:has(~#liste.eteint) :is(#plier,#loupe){opacity:.45}.lecon :is(#plier,#loupe){visibility:hidden}#appli:not(.cherche):has(.ecrit) #loupe{opacity:.45}
+#dates{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}#dates[hidden]{display:none}
+#dates svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#dates .croix,#dates.choisi svg{display:none}#dates.choisi .croix{display:block}#dates.choisi{color:var(--encre)}
+#tete:has(~#liste.eteint) :is(#dates,#loupe){opacity:.45}.lecon :is(#dates,#loupe){visibility:hidden}#appli:not(.cherche):has(.ecrit) :is(#dates,#loupe){opacity:.45}
+#liste .jourtitre{display:flex;align-items:flex-end;min-height:54px;padding:0 24px 5px 12px;font-size:15px;line-height:20px;color:var(--doux);pointer-events:none}#liste .jourtitre:first-child{min-height:28px}#liste.eteint .jourtitre{opacity:.45}
+.dates #dessus:not(.ecrit) #moment{opacity:0;pointer-events:none}
 #loupe{position:absolute;right:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
 #loupe svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#loupe .croix,#loupe.choisi svg{display:none}#loupe.choisi .croix{display:block}#loupe.choisi{color:var(--encre)}
-.cherche #moment,.cherche #plier{opacity:0;pointer-events:none}
+.cherche #moment,.cherche #dates{opacity:0;pointer-events:none}
 /* soulevée : elle suit le doigt, les autres lui font place */
 #liste .tenue{z-index:2;background:var(--fond)}#liste.bouge li:not(.tenue){transition:transform .22s cubic-bezier(.32,.72,.2,1)}
 #moment{grid-template-columns:repeat(3,94px)}

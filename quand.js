@@ -154,6 +154,12 @@ const Quand = (() => {
     return r.ans === 1 ? 'chaque année' : 'tous les ' + r.ans + ' ans';
   }
   const direJour = (t, now) => !t.q ? 'sans date' : dire(t.r && t.r.jours === 1 && t.q.dit ? { j: t.q.j } : t.q, now);
+  // la vue des dates : le jour en titre, et sous la tâche seulement ce que le titre ne dit pas
+  const direDate = (j, now) => { const d = de(j, '12:00'), k = ecart(j, now); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : JOURS[d.getDay()] + ' ' + (d.getDate() === 1 ? '1er' : d.getDate()) + ' ' + MOIS[d.getMonth()] + (Math.abs(k) > 330 ? ' ' + d.getFullYear() : ''); };
+  function direDedans(t) {
+    const q = t.q, h = q.h && !q.dit ? lh(q.h) : ''; if (t.r && !t.r.hj && !t.r.fois) return direRegle(t.r, q.dit === 'heure' ? null : q.dit, h);
+    return q.avant && h ? 'avant ' + h : (q.avant || q.dici) && !h ? 'au plus tard' : h || (q.dit && q.dit !== 'heure' ? q.dit : '');
+  }
   // ce qu'on lit sous la tâche
   function direTout(t, now) {
     if (!t.q) return ''; if (!t.r) return dire(t.q, now);
@@ -424,5 +430,5 @@ const Quand = (() => {
     return new Date(t.fixe);
   }
   const direRappel = (d, now) => { const x = dire({ j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }, now); return 'rappel ' + (/^\d+ h|^mi/.test(x) ? 'à ' : '') + x; };
-  return { regler, exact, decaler, preciser, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
+  return { regler, exact, decaler, preciser, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
 })();

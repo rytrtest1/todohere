@@ -854,7 +854,35 @@ croquettes : - - 1
     if (/ grand (?:menage|nettoyage|rangement|tri) /.test(s)) { const p = O.some(o => FAM[o]?.includes('PIECE')); I.tps = [[p ? 2 : 3, .9, 'grand']]; I.nrj = [[3, .9, 'grand']]; I.ou = [['maison', .9, 'grand']]; }
     return { I, v, O };
   }
-  function supposer(t) {
+  // ---------- ce qu'on lui a appris ----------
+  // Une correction vaut pour la même tâche, dite pareil ou presque : « faire la vaisselle », « vaisselle ». Puis pour la même chose dite plus longuement : « arroser les plantes » vaut pour « arroser les plantes du salon ».
+  // L'inverse demande deux fois la même réponse : une seule tâche précise ne dit rien des autres.
+  const VIDE = new Set([...PORTE, 'faire', 'aller']), FORTE = / (?:fond|grande?s?|tout|toute?s?|complete?|completement|entier|entiere|vite|rapide|rapidement|petite?s?|coup|gros(?:se)?) /, sues = new Map();
+  function noms(m) { // la clé de la tâche, et celle de son cœur : le verbe et sa chose
+    if (sues.has(m)) return sues.get(m); if (sues.size > 3000) sues.clear();
+    const s = plat(m), net = l => { const p = l.filter(x => !VIDE.has(x)); return (p.length ? p : l).sort().join(' '); };
+    const l = s.trim().split(' ').filter(x => x && !OUTIL.has(x)).map(x => mot(x) || (VERBE.has(x + 'r') ? x + 'r' : seul(x))), { v, O, tete } = analyser(s);
+    const c = FORTE.test(s) || / (?:et|puis) \S+(?:er|ir|re) /.test(s) ? null : v ? O[0] ? net([v, O[0]]) : null : tete ? net([tete]) : null, r = { cle: l.length ? net(l) : '', coeur: c, dit: ICI.some(x => x[1].test(s)) || LOIN.test(s) };
+    sues.set(m, r); return r;
+  }
+  function appris(savoir, m) {
+    const o = {}, { cle, coeur, dit } = noms(m), e = savoir[cle]; if (e) for (const k of ['tps', 'min', 'nrj', 'ou', 'imp']) if (k in e) o[k] = e[k];
+    if (coeur) { const c = coeur !== cle && savoir[coeur], freres = c ? [] : Object.values(savoir).filter(x => x.c === coeur);
+      for (const k of ['tps', 'nrj', 'ou']) { if (k in o || k === 'ou' && dit) continue; if (c && c[k]) { o[k] = c[k]; continue; } const l = freres.filter(x => k in x); if (l.length > 1 && l[0][k] && l.every(x => x[k] === l[0][k])) o[k] = l[0][k]; } }
+    return o;
+  }
+  /** retient ce que la personne a choisi pour cette tâche. 0 ou rien : elle ne veut pas qu'on propose. */
+  function apprendre(savoir, t, ks) {
+    const { cle, coeur } = noms(t.mot || ''); if (!cle) return; const e = savoir[cle] ??= {}; if (coeur && coeur !== cle) e.c = coeur; e.le = Date.now();
+    for (const k of ks) { e[k] = t[k] || 0; if (k === 'tps') { if (t.tps && t.min) e.min = t.min; else delete e.min; } }
+    const l = Object.keys(savoir); if (l.length > 600) l.sort((a, b) => savoir[a].le - savoir[b].le).slice(0, 100).forEach(k => { delete savoir[k]; });
+  }
+  function supposer(t, savoir) {
+    const o = deviner(t), non = t.non || {}; if (!savoir || !t.mot) return o; const a = appris(savoir, t.mot);
+    for (const k of ['tps', 'nrj', 'ou', 'imp']) if (k in a && !t[k] && !non[k]) { if (a[k]) { o[k] = a[k]; if (k === 'tps' && a.min) o.min = a.min; } else delete o[k]; }
+    return o;
+  }
+  function deviner(t) {
     const o = {}, non = t.non || {}; if (!t.mot) return o; const s = plat(t.mot), libre = !(t.sous && t.sous.length), { I, v } = indices(s);
     const mieux = k => { let b = null; for (const x of I[k]) if (!b || x[1] > b[1]) b = x; return b && b[1] >= SEUIL[k] ? b[0] : null; };
     if (!t.tps && !non.tps && libre) { const x = mieux('tps'); if (x) o.tps = x; }
@@ -867,5 +895,5 @@ croquettes : - - 1
     if (!t.imp && !non.imp && FORT.test(s) && !/ payer (?:un|une) (?:verre|coup|resto|cafe) /.test(s)) o.imp = true;
     return o;
   }
-  return { supposer, indices: m => indices(plat(m)) };
+  return { supposer, apprendre, noms, indices: m => indices(plat(m)) };
 })();

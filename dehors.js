@@ -12,7 +12,10 @@ const Dehors = (() => {
     try { const n = new Date(); Quand.direTout(t, n); Quand.rappel({ ...t }, n); if (t.r) { Quand.renouveler(JSON.parse(JSON.stringify(t)), n); Quand.direRegle(t.r); } } catch (e) { t.r = null; try { Quand.direTout(t, new Date()); } catch (_) { t.q = null; } }
     return t;
   }
-  const sauver = taches => JSON.stringify({ app: 'to do here', v: 1, le: new Date().toISOString(), taches });
+  const sauver = (taches, appris) => JSON.stringify({ app: 'to do here', v: 1, le: new Date().toISOString(), taches, appris });
+  function savoir(s) { // ce que la personne avait appris à l'appli
+    const o = {}; try { const x = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)).appris; for (const [c, e] of Object.entries(x || {}).slice(0, 600)) { const y = {}; if (!mot(c, 200) || c === '__proto__' || !e || typeof e !== 'object') continue; for (const k of ['tps', 'nrj']) if ([0, 1, 2, 3].includes(e[k])) y[k] = e[k]; if (['maison', 'travail', 'dehors', 0].includes(e.ou)) y.ou = e.ou; if ('imp' in e) y.imp = e.imp ? true : 0; if (y.tps && Number.isFinite(e.min)) y.min = e.min; if (typeof e.c === 'string') y.c = mot(e.c, 200); y.le = Number.isFinite(e.le) ? e.le : 0; o[mot(c, 200)] = y; } } catch (e) {} return o;
+  }
   function relire(s) { try { const x = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1)); return x && x.app === 'to do here' && Array.isArray(x.taches) ? x.taches.slice(0, 5000).map(tache).filter(Boolean) : null; } catch (e) { return null; } }
   // ---------- une tâche ou une liste à quelqu'un ----------
   const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), de64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
@@ -36,5 +39,5 @@ const Dehors = (() => {
     const s = dire(t, now), l = lien(t); if (seul && navigator.share) try { await navigator.share({ text: s + (l ? '\n\n' + l : '') }); return 'envoyé'; } catch (e) { if (e.name === 'AbortError') return ''; }
     return copier(s + (l ? '\n\n' + l : ''));
   }
-  return { copier, sauver, relire, tache, dire, lien, recu, fichier, envoyer, seul };
+  return { copier, sauver, savoir, relire, tache, dire, lien, recu, fichier, envoyer, seul };
 })();

@@ -280,7 +280,7 @@
   }
   function oublier() { clearTimeout(oubli); jetee = null; $('annuler').hidden = true; }
   $('annuler').onclick = e => { e.stopPropagation(); if (!jetee) return; const { t, retour } = jetee; oublier(); retour(); garder(); vue = ''; montrer(t); };
-  function fermer() { if (!ouverte) return; const o = ouverte; ouverte = null; o.fini(); $('liste').classList.remove('eteint'); vue = ''; montrer(); if (S.taches.includes(o.t) && !o.t.fait) recu(o.t); }
+  function fermer() { if (!ouverte) return; const o = ouverte; ouverte = null; o.fini(); if (S.taches.includes(o.t) && !o.t.fait && trop(o.t)) { eteindre(); garder(); } $('liste').classList.remove('eteint'); vue = ''; montrer(); }
   // Toucher ou faire défiler la liste, c'est qu'on n'écrit plus : le clavier se ferme, ce qui est écrit reste dans la bulle.
   const range = () => { const x = document.activeElement; if (x && x !== document.body && /^(?:text|)$/.test(x.type || '')) x.blur(); };
   { let y0 = null; const dehors = e => document.activeElement === mot && !lecon && !e.target.closest('#bulle, #annuler' + (encours ? ', #dessus' : ''));
@@ -342,13 +342,9 @@
     if (!calme) for (const x of $('liste').children) { const y = ou[x.dataset.le] - x.offsetTop; if (isNaN(y) && x !== la) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' }); if (y) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.32,.72,.2,1)' }); }
     if (la) amener(la);
   }
-  // notée pour un autre lieu, ou trop longue pour maintenant : on ne la voit pas ici, alors le signe en cause dit un instant pourquoi
-  let retour;
+  // Noter éteint les signes : la liste redevient entière, et ce qu'on vient de dire est là, quoi qu'on ait dit. Sinon on croit ne pas avoir été compris, et on répète.
+  const eteindre = () => { S.lieu = null; S.tps = S.nrj = 0; };
   const monte = x => { if (!calme) x.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); };
-  function recu(t) {
-    clearTimeout(retour); const k = trop(t); moment(); if (!k || dates) return;
-    poser(k, k === 'lieu' ? t.ou : k === 'temps' ? Quand.direTemps(t) : Quand.MOT_N[t.nrj], ''); retour = setTimeout(moment, 1400); monte($(k).lastChild);
-  }
 
   // Rien n'est demandé. Après un court silence, ce qui pourrait encore se dire apparaît en gris au bout de la phrase : quand, où.
   // On continue la phrase si on veut, ou on envoie comme ça.
@@ -376,7 +372,7 @@
     const now = new Date(), v = mot.value.trim(), r = v && derniere ? repond(v, derniere, now) : null, plein = v && !r ? viser(v) || rejoint(v) : null, lus = v && !r && !plein ? Quand.couper(v, now) : [], lu = lus.length === 1 ? lus[0] : lus.length ? commun(lus) : v && !plein ? Quand.lire(v, now) : {};
     $('dessus').classList.toggle('ecrit', !!v); $('ok').classList.toggle('vu', !!v && !ecoute); $('micro').classList.toggle('cache', !!v && !ecoute); clearTimeout(silence);
     $('gris').classList.remove('vu'); if (!v) { posee = null; choix = {}; }
-    encours = v ? { ...(r ? { ou: derniere.ou, tps: derniere.tps, min: (r.tps ? r : derniere).min, nrj: derniere.nrj } : {}), ...Object.fromEntries(['ou', 'tps', 'min', 'nrj'].filter(k => k in (r || lu)).map(k => [k, (r || lu)[k]])), ...choix } : null; clearTimeout(retour); moment();
+    encours = v ? { ...(r ? { ou: derniere.ou, tps: derniere.tps, min: (r.tps ? r : derniere).min, nrj: derniere.nrj } : {}), ...Object.fromEntries(['ou', 'tps', 'min', 'nrj'].filter(k => k in (r || lu)).map(k => [k, (r || lu)[k]])), ...choix } : null; moment();
     const connu = lu.q || lu.sans || lu.revient || r;
     const futur = r ? { ...derniere, ...('q' in r ? { q: rejoindre(r, derniere), r: regle(r, derniere) } : {}), ...('rappel' in r ? { rappel: r.rappel } : {}), ...('al' in r ? { al: r.al } : {}), ...('imp' in r ? { imp: r.imp } : {}), ...('ou' in r ? { ou: r.ou } : {}), depuis: +now, fixe: 0 } : { mot: lu.mot || '', q: lu.q, r: lu.r, rappel: lu.rappel, al: lu.al, imp: lu.imp }, x = v ? prochain(futur, now) : null, plus = !!x;
     if (r) dire(derniere.mot, [...('q' in r ? [r.q ? Quand.direPreuve(futur, now) : 'sans date'] : []), ...('imp' in r ? [r.imp ? 'important' : 'pas important'] : []), ...('rappel' in r && !x ? [r.al ? 'ce moment est déjà passé' : 'sans rappel'] : [])].join(', '), plus, heureDe(r.al));
@@ -521,7 +517,7 @@
   function accueillir(l, quoi) {
     const la = new Set(S.taches.map(t => t.le + t.mot)), neuves = l.filter(t => !la.has(t.le + t.mot)); if (!neuves.length) { annoncer(l.length ? 'tout y était déjà' : 'rien à reprendre'); return; }
     const pris = new Set(S.taches.map(t => t.le)); neuves.forEach(t => { while (pris.has(t.le)) t.le++; pris.add(t.le); });
-    S.taches.unshift(...neuves); S.vus.arrivee = 1; garder(); vue = ''; montrer(neuves[0]); revenirSur(quoi || (neuves.length > 1 ? neuves.length + ' tâches reprises' : 'une tâche reprise'), neuves[0], () => { S.taches = S.taches.filter(t => !neuves.includes(t)); });
+    S.taches.unshift(...neuves); S.vus.arrivee = 1; eteindre(); garder(); vue = ''; montrer(neuves[0]); revenirSur(quoi || (neuves.length > 1 ? neuves.length + ' tâches reprises' : 'une tâche reprise'), neuves[0], () => { S.taches = S.taches.filter(t => !neuves.includes(t)); });
   }
   function recevoir(s) { const t = Dehors.recu(s); if (!t) return false; taire(); accueillir([t], 'reçu'); return true; }
 
@@ -550,14 +546,14 @@
   $('bulle').onsubmit = e => {
     e.preventDefault(); mot.blur(); // noté : le clavier s'en va, la liste se voit
     const m = mot.value.trim().replace(/\s+/g, ' ');
-    if (!m || cherche) return;
+    if (!m || cherche) return; eteindre();
     // « demain » tout seul, ou « non, vendredi » : on corrige ce qu'on vient de noter
     const qui = derniere, r = qui && !qui.fait && S.taches.includes(qui) ? repond(m, qui, new Date()) : null;
     if (r) {
       const avant = qui.q; if ('q' in r) { qui.r = regle(r, qui); if (r.q) qui.q = rejoindre(r, qui); else { qui.q = null; qui.sans = 1; } }
       if (r.tps) { qui.tps = r.tps; qui.min = r.min; } if (r.nrj) qui.nrj = r.nrj; if ('ou' in r) { qui.ou = r.ou; } if ('imp' in r) qui.imp = r.imp; if ('rappel' in r) qui.rappel = r.rappel; if (r.al) qui.al = r.al; else if (r.q) Quand.decaler(qui, avant); if ('q' in r || 'rappel' in r) qui.depuis = Date.now(); delete qui.fixe; if (prochain(qui, new Date())) { frisson(); if ('q' in r || 'rappel' in r) autoriser(); }
       if (Object.keys(choix).length) { Object.assign(qui, choix); }
-      mot.value = S.brouillon = ''; pret(); garder(); if (ouverte) { ouverte.relire(); return; } if (!qui.q) dates = false; montrer(qui); recu(qui); return;
+      mot.value = S.brouillon = ''; pret(); garder(); if (ouverte) { ouverte.relire(); return; } if (!qui.q) dates = false; montrer(qui); return;
     }
     const vise = viser(m) || rejoint(m);
     if (vise) { // dans la liste d'une tâche qui existe déjà
@@ -573,7 +569,7 @@
     }
     fermer(); // autre chose : une nouvelle tâche
     const lus = Quand.couper(m, new Date()), doigt = { ...choix }, vu = posee, faites = lus.map((lu, k) => creer(lu, m, doigt, vu, k));
-    const t = faites[faites.length - 1]; if (dates && !faites.every(x => x.q)) dates = false; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t); recu(t);
+    const t = faites[faites.length - 1]; if (dates && !faites.every(x => x.q)) dates = false; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; montrer(t);
     if (IPHONE && S.taches.length > 1 && souffler('ecran', 'à garder : partager, « sur l’écran d’accueil »', 1, 6000)); else if (faites.some(x => prochain(x, new Date()))) { if (!Reveil.possible) souffler('cloche', 'la cloche sonne si l’appli est ouverte'); else autoriser(); } montrerGestes();
     // coupé à tort : un mot remet la phrase en une seule tâche
     if (lus.length > 1 || lus[0].sous && lus[0].sous.length > 1) revenirSur(lus.length > 1 ? lus.length + ' tâches' : lus[0].sous.length + ' sous-tâches', t, () => { S.taches = S.taches.filter(x => !faites.includes(x)); derniere = creer(Quand.lire(m, new Date()), m, doigt, vu, 0); }, 'regrouper');
@@ -595,7 +591,7 @@
   const haut = $('moment');
   haut.onclick = e => {
     const x = e.target.closest('button'); if (lecon) return; if (!x || ouverte && !encours) return;
-    e.stopPropagation(); clearTimeout(retour);
+    e.stopPropagation();
     if (encours) { // on écrit : le toucher désigne la tâche en cours, le clavier reste ouvert
       if (x.id === 'lieu') choix.ou = suivant(encours.ou); else if (x.id === 'temps') (choix.tps = ((encours.tps || 0) + 1) % 4, choix.min = 0); else choix.nrj = ((encours.nrj || 0) + 1) % 4;
       pret(); monte(x.lastChild); return;

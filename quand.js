@@ -445,7 +445,7 @@ const Quand = (() => {
     { const m = /^(?:non,? |plutot )?(?:un )?(?:rappel|rappelle[- ]moi|previens[- ]moi)\s*:?\s+(.+)$/.exec(n); if (m && exact(m[1], { j: iso(auj(now)), h: '23:00' }, now)) return { alarme: m[1] }; } // le rappel seulement, pas la date
     const c = (DEBUT.exec(n) || [''])[0].length;
     if (JAMAIS.test(n) || JAMAIS.test(n.slice(c))) return { q: null };
-    for (const x of [s, s.slice(c), 'à ' + s.slice(c)]) { const lu = lire(x, now), la = { ...('ou' in lu ? { ou: lu.ou } : {}), ...(lu.tps ? { tps: lu.tps } : {}), ...(lu.nrj ? { nrj: lu.nrj } : {}) }; if (lu.seulOu || lu.seulCran) return la; if (lu.seulImp) return { ...la, imp: lu.imp }; if (lu.seulRappel) return { ...la, rappel: lu.rappel, ...('imp' in lu ? { imp: lu.imp } : {}) }; if (lu.q && lu.seul) return { ...la, q: lu.q, r: lu.r || null, heureSeule: lu.heureSeule, ...('rappel' in lu ? { rappel: lu.rappel } : {}), ...('imp' in lu ? { imp: lu.imp } : {}) }; }
+    for (const x of [s, s.slice(c), 'à ' + s.slice(c)]) { const lu = lire(x, now), la = { ...('ou' in lu ? { ou: lu.ou } : {}), ...(lu.tps ? { tps: lu.tps, ...(lu.min ? { min: lu.min } : {}) } : {}), ...(lu.nrj ? { nrj: lu.nrj } : {}) }; if (lu.seulOu || lu.seulCran) return la; if (lu.seulImp) return { ...la, imp: lu.imp }; if (lu.seulRappel) return { ...la, rappel: lu.rappel, ...('imp' in lu ? { imp: lu.imp } : {}) }; if (lu.q && lu.seul) return { ...la, q: lu.q, r: lu.r || null, heureSeule: lu.heureSeule, ...('rappel' in lu ? { rappel: lu.rappel } : {}), ...('imp' in lu ? { imp: lu.imp } : {}) }; }
     return null;
   }
   // ---------- ce qui parle de la tâche, et pas la tâche ----------

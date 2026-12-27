@@ -50,7 +50,9 @@
   const TOUR = [null, 'maison', 'travail', 'dehors'], suivant = l => TOUR[(TOUR.indexOf(l || null) + 1) % 4], REPERE = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 16.2c3-3.1 4.9-5.7 4.9-8.2a4.9 4.9 0 0 0-9.8 0c0 2.5 1.9 5.1 4.9 8.2z"/><path d="M9.5 6.6a1.5 1.5 0 1 0 .01 0z"/></svg>';
   const supposer = t => Devine.supposer(t);
   // un temps ou une énergie choisis en haut : on veut voir ce genre de choses-là. Les autres crans se cachent, et ce qui n'a pas été précisé reste, plus bas.
-  const trop = t => S.lieu && t.ou && t.ou !== S.lieu ? 'lieu' : S.tps && t.tps && t.tps !== S.tps ? 'temps' : S.nrj && t.nrj && t.nrj !== S.nrj ? 'energie' : null, ici = t => !trop(t), doute = (t, g = supposer(t)) => !!(S.tps && g.tps && g.tps !== S.tps || S.lieu && g.ou && g.ou !== S.lieu), accord = t => { const g = supposer(t); if (doute(t, g)) return -1; return (S.tps && (t.tps || g.tps) === S.tps ? 1 : 0) + (S.nrj && t.nrj === S.nrj ? 1 : 0) + (S.lieu && (t.ou || g.ou) === S.lieu ? 1 : 0); };
+  // « court » : les courtes. « 20 min », réglé en glissant : tout ce qui tient en vingt minutes.
+  const NOMINAL = [0, 10, 30, 90], tient = t => S.min ? (t.min || NOMINAL[t.tps]) <= S.min : t.tps === S.tps;
+  const trop = t => S.lieu && t.ou && t.ou !== S.lieu ? 'lieu' : S.tps && t.tps && !tient(t) ? 'temps' : S.nrj && t.nrj && t.nrj !== S.nrj ? 'energie' : null, ici = t => !trop(t), doute = (t, g = supposer(t)) => !!(S.tps && g.tps && !tient(g) || S.lieu && g.ou && g.ou !== S.lieu), accord = t => { const g = supposer(t); if (doute(t, g)) return -1; return (S.tps && (t.tps || g.tps) && tient(t.tps ? t : g) ? 1 : 0) + (S.nrj && t.nrj === S.nrj ? 1 : 0) + (S.lieu && (t.ou || g.ou) === S.lieu ? 1 : 0); };
   // ce qu'on a dit peut cacher ; ce que l'appli suppose peut faire monter, ou pâlir en bas de la liste filtrée, jamais cacher. Refusé une fois, elle ne le suppose plus.
   const refuser = (t, o) => { for (const k of ['tps', 'ou', 'imp']) if (k in o && !o[k]) (t.non ??= {})[k] = 1; };
   const partie = t => t.fait && !depart && Date.now() - t.fait > 800; // faite : elle se raye, puis s'en va
@@ -86,7 +88,7 @@
       sg.hidden = !voirSon;
        son.style.visibility = voirSon ? '' : 'hidden';
       son.setAttribute('aria-pressed', !!r); son.setAttribute('aria-label', r ? 'couper le rappel' : attend ? 'choisir l’heure du rappel' : 'me le rappeler'); son.classList.toggle('attend', attend);
-      const g = t.fait ? {} : supposer(t), gris = (x, k) => x.classList.toggle('devine', k in g), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } x.classList.toggle('devine', k in g); return x; };
+      const g = t.fait ? {} : supposer(t), gris = (x, k) => x.classList.toggle('devine', k in g), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } x.classList.toggle('devine', k in g); if (k === 'tps' && !t.fait) dureeAuDoigt(x, () => ({ min: t.min, tps: t.tps || g.tps }), m => { minuter(m); vue = ''; montrer(t); agi(direMin(m)); }); return x; };
       gris(tp, 'tps'); gris(ou, 'ou'); gris(im, 'imp');
       // dans la liste, on ne lit que ce qui l'a fait monter
       dv.replaceChildren(...(t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), S.tps && g.tps && bout(Quand.MOT_T[g.tps], 'tps'), S.lieu && g.ou && bout(g.ou, 'ou')].filter(Boolean)));
@@ -170,6 +172,7 @@
     // « chaque lundi » : un toucher, et c'est une seule fois
     bo.onclick = e => { e.stopPropagation(); if (t.r) { t.rAvant = t.r; t.r = null; } else { t.r = t.rAvant; delete t.rAvant; } garder(); date(); };
     // temps et énergie : rien, puis un cran à chaque toucher, puis rien
+    const minuter = m => { t.tps = classeDe(m); if (m) t.min = m; else delete t.min; refuser(t, { tps: t.tps }); garder(); }; dureeAuDoigt(tp, () => ({ min: t.min, tps: t.tps || supposer(t).tps }), m => { minuter(m); date(); });
     tp.onclick = e => { e.stopPropagation(); t.tps = ((t.tps || supposer(t).tps || 0) + 1) % 4; refuser(t, { tps: t.tps }); delete t.min; t.cran = 1; garder(); date(); };
     nr.onclick = e => { e.stopPropagation(); t.nrj = ((t.nrj || 0) + 1) % 4; t.cran = 1; garder(); date(); };
     ou.onclick = e => { e.stopPropagation(); t.ou = suivant(t.ou || supposer(t).ou); refuser(t, { ou: t.ou }); t.main = 1; garder(); date(); };
@@ -215,6 +218,24 @@
     if (montrees(t)) so.replaceChildren(...t.sous.filter(x => !x.f || Date.now() - x.f < 800).map(etape));
     voir(); return li;
   }
+  // ---------- la durée au doigt ----------
+  // Maintenir l'horloge, ou une durée écrite : une réglette sort au-dessus du doigt. On glisse, les minutes défilent ; on lâche, c'est dit. Toucher reste court, moyen, long.
+  let reglant = false, muetD = 0; const MIN_ = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180, 210, 240, 300, 360, 420, 480], PAS_ = 15, classeDe = m => !m ? 0 : m <= 15 ? 1 : m <= 60 ? 2 : 3;
+  const direMin = m => m ? Quand.direTemps({ min: m }) : 'sans durée';
+  function dureeAuDoigt(el, de, vers, direct) {
+    let attente, x0, y0, k0, k; el.classList.add('duree_');
+    const montre_ = () => { const r = $('reglette'); r.firstChild.textContent = direMin(MIN_[k]); r.querySelector('i').style.transform = 'translateX(' + -k * PAS_ + 'px)'; };
+    const debut = p => { clearTimeout(attente); x0 = p.clientX; y0 = p.clientY; attente = setTimeout(() => {
+      if (!el.isConnected || tenue) return; const a = de(), m = a.min || NOMINAL[a.tps || 0] || 15; k0 = k = MIN_.reduce((b, v, i) => Math.abs(v - m) < Math.abs(MIN_[b] - m) ? i : b, 0); reglant = true; decompter(false); frisson();
+      const r = $('reglette'), z = $('appli').getBoundingClientRect(), b = el.getBoundingClientRect(); if (!r.querySelector('u')) r.querySelector('i').append(...MIN_.map((v, i) => { const u = document.createElement('u'); u.style.left = i * PAS_ + 'px'; u.className = [15, 30, 60, 120, 240, 480].includes(v) ? 'cran_' : ''; return u; }));
+      const haut = b.top - z.top - 92; r.style.top = (haut > 8 ? haut : b.bottom - z.top + 22) + 'px'; r.hidden = false; montre_(); }, 320); };
+    const suit = p => { if (!reglant) { if (Math.hypot(p.clientX - x0, p.clientY - y0) > 9) clearTimeout(attente); return; } const n = Math.max(0, Math.min(MIN_.length - 1, k0 + Math.round((p.clientX - x0) / PAS_))); if (n !== k) { k = n; montre_(); if (direct) direct(MIN_[k]); if (S.vibre) try { navigator.vibrate ? navigator.vibrate(6) : $('frisson').click(); } catch (_) {} } };
+    const lache = (e, coupe) => { clearTimeout(attente); if (!reglant) return; muetD = Date.now() + 400; if (e.cancelable && e.type === 'touchend') e.preventDefault(); $('reglette').hidden = true; setTimeout(() => { reglant = false; }, 30); if (!coupe) vers(MIN_[k]); };
+    el.addEventListener('touchstart', e => { if (e.touches.length === 1) debut(e.touches[0]); }, { passive: true }); el.addEventListener('touchmove', e => { if (reglant && e.cancelable) e.preventDefault(); suit(e.touches[0]); }, { passive: false });
+    el.addEventListener('touchend', e => lache(e), { passive: false }); el.addEventListener('touchcancel', e => lache(e, true)); el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; debut(e); const va = x => suit(x), fin = x => { removeEventListener('pointermove', va); removeEventListener('pointerup', fin); lache(x); }; addEventListener('pointermove', va); addEventListener('pointerup', fin); });
+    el.addEventListener('click', e => { if (Date.now() < muetD) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
   // ---------- glisser ----------
   // À droite : fait. À gauche : supprimé. Toujours avec quelques secondes pour revenir en arrière.
   function glisser(li, { libre, faire, jeter, avec = () => [li] }) {
@@ -223,9 +244,9 @@
       for (const y of L) { const [va, jette] = y.querySelectorAll(':scope > .geste'); y.style.setProperty('--x', x + 'px'); va.style.opacity = Math.min(1, Math.max(0, x - 14) / 40); jette.style.opacity = Math.min(1, Math.max(0, -x - 14) / 40); }
     };
     const seuil = () => Math.min(110, li.offsetWidth * .28);
-    li.addEventListener('pointerdown', e => { if (e.target.closest('.etape') && !li.classList.contains('etape')) return; if (!libre() || !e.isPrimary || e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; L = avec(); L.forEach(y => y.classList.remove('rend')); });
+    li.addEventListener('pointerdown', e => { if (e.target.closest('.etape:not(.neuf)') && !li.classList.contains('etape')) return; if (reglant || !libre() || !e.isPrimary || e.button) return; x0 = e.clientX; y0 = e.clientY; dx = 0; etat = 1; cran = 0; t0 = e.timeStamp; L = avec(); L.forEach(y => y.classList.remove('rend')); });
     li.addEventListener('pointermove', e => {
-      if (!etat) return; if (!libre()) { etat = 0; return; } dx = e.clientX - x0;
+      if (!etat) return; if (reglant || !libre()) { etat = 0; return; } dx = e.clientX - x0;
       if (etat === 1) { if (Math.abs(e.clientY - y0) > 10) { etat = 0; return; } if (Math.abs(dx) < 10) return; etat = 2; x0 += dx > 0 ? 10 : -10; dx = e.clientX - x0; try { li.setPointerCapture(e.pointerId); } catch (_) {} }
       const s = seuil(), y = Math.abs(dx) > s ? Math.sign(dx) * (s + (Math.abs(dx) - s) * .45) : dx; poser(y); // passé le seuil, ça résiste un peu
       const c = Math.abs(dx) < s ? 0 : 1; if (c > cran) frisson(); cran = c; L.forEach(y => y.classList.toggle('sur', !!c));
@@ -264,7 +285,7 @@
   function tenir(li, t) {
     let attente, x0, y0;
     const debut = (e, p) => {
-      clearTimeout(attente); if (ouverte || cherche || t.fait || e.target.closest('.son') && !choisies) return; x0 = p.clientX; y0 = p.clientY;
+      clearTimeout(attente); if (ouverte || cherche || t.fait || e.target.closest('.son, .dv .duree_') && !choisies) return; x0 = p.clientX; y0 = p.clientY;
       attente = setTimeout(() => {
         if (!li.isConnected || ouverte || tenue) return; const now = new Date(), k = cleRang(t, now), autour = dates ? [...$('liste').children].filter(x => !x.classList.contains('part')) : [...$('liste').children].filter(x => { const y = S.taches.find(z => z.le == x.dataset.le); return y && !y.fait && cleRang(y, now) === k; });
         frisson(); tenue = { li, t, autour, y0, i: autour.indexOf(li), vers: autour.indexOf(li), h: li.offsetHeight, haut: autour.map(x => x.offsetTop), bas: autour.map(x => x.offsetTop + x.offsetHeight), sy: $('liste').scrollTop, bouge: false, loin: 0, neuve: !(choisies && choisies.has(t.le)) };
@@ -529,7 +550,7 @@
     if (la) amener(la); if (choisies) marquer();
   }
   // Noter éteint les signes : la liste redevient entière, et ce qu'on vient de dire est là, quoi qu'on ait dit. Sinon on croit ne pas avoir été compris, et on répète.
-  const eteindre = () => { S.lieu = null; S.tps = S.nrj = 0; };
+  const eteindre = () => { S.lieu = null; S.tps = S.nrj = S.min = 0; };
   const monte = x => { if (!calme) x.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); };
 
   // Rien n'est demandé. Ce qui est compris s'allume au-dessus de la bulle, et on envoie quand on veut.
@@ -775,7 +796,7 @@
     const quoi = { temps: 'dis le temps que ça prend : 10 minutes', lieu: 'dis où ça se fait : à la maison', energie: 'dis si c’est fatigant, ou facile' }[x.id]; if (!quoi) return;
     if (!x.classList.contains('pret') && !x.classList.contains('choisi')) { annoncer(quoi); return; }
     clearTimeout(souffle); dire('', ''); $('lu').classList.remove('souffle');
-    dates = false; if (x.id === 'lieu') { S.lieu = suivant(S.lieu); } else if (x.id === 'temps') { S.tps = ((S.tps || 0) + 1) % 4; } else { S.nrj = ((S.nrj || 0) + 1) % 4; }
+    dates = false; if (x.id === 'lieu') { S.lieu = suivant(S.lieu); } else if (x.id === 'temps') { S.tps = ((S.tps || 0) + 1) % 4; S.min = 0; } else { S.nrj = ((S.nrj || 0) + 1) % 4; }
     garder(); $('liste').scrollTop = 0; vue = ''; montrer(); monte(x.lastChild);
     if (S.taches.some(t => !t.fait && ici(t) && doute(t))) souffler('pale', S.tps ? 'en pâle : pas la bonne durée, je suppose' : 'en pâle : pas le bon lieu, je suppose', 3, 5200);
   };
@@ -785,6 +806,12 @@
     const l = lesChoisies(), q = communes().q, h = l.every(t => t.q && !t.q.dit && t.q.h === l[0].q.h) ? l[0].q.h : '';
     reglerQuand({ j: q && (q.du || q.j), h, sans: l.some(t => t.q) && 'sans date', fini: (j, h) => surToutes(p => (p ? 'choisies : ' : '') + (j ? Quand.direJour({ q: { j, h: h || null } }, new Date()) : 'sans date'), t => poserJour(t, j, h)) });
   }
+  function filtrerA(m) { dates = false; S.tps = classeDe(m); S.min = m; vue = ''; montrer(); }
+  dureeAuDoigt($('temps'), () => encours ? { min: encours.min, tps: encours.tps || supposer(encours).tps } : choisies ? communes() : S, m => {
+    if (encours) { dites.tps = disait.tps; choix.tps = classeDe(m); choix.min = m; pret(); }
+    else if (choisies) surToutes(p => (p ? 'choisies : ' : '') + direMin(m), t => { t.tps = classeDe(m); if (m) t.min = m; else delete t.min; refuser(t, { tps: t.tps }); });
+    else { filtrerA(m); garder(); $('liste').scrollTop = 0; annoncer(m ? 'ce qui tient en ' + direMin(m) : 'toutes les durées', 2600); }
+  }, m => { if (!encours && !choisies) filtrerA(m); }); // la liste se trie pendant qu'on glisse
   haut.onmousedown = e => { if (encours) e.preventDefault(); }; // sans ça, toucher un signe refermerait le clavier
   function mesurer() { fermer(); reglages(); $('ecran').hidden = !IPHONE; $('vide').firstChild.textContent = 'effacer toutes mes tâches'; sur = false; mot.blur(); $('mesure').hidden = false; $('mesure').scrollTop = 0; }
   let sur = false;

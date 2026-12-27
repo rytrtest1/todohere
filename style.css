@@ -119,6 +119,12 @@ button{cursor:pointer;touch-action:manipulation}
 #mesure p{margin:10px 0 0;color:var(--sombre);font-size:15px;line-height:1.45}
 #mesure .choix button{display:flex;justify-content:space-between;align-items:center;gap:18px;width:100%;min-height:52px;text-align:left;border-top:1px solid var(--trait);overflow-wrap:anywhere}
 #mesure em{flex:none;font-style:normal;color:var(--doux)}
+/* la durée au doigt : on maintient, une réglette sort, on glisse */
+#reglette{position:absolute;left:50%;z-index:7;width:248px;height:76px;margin-left:-124px;border-radius:24px;background:#242424;box-shadow:0 0 22px 14px #0009;overflow:hidden;pointer-events:none;text-align:center;animation:sort .18s ease-out}@keyframes sort{from{opacity:0;transform:translateY(8px) scale(.96)}}
+#reglette b{display:block;padding-top:12px;font-size:19px;line-height:24px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--encre)}
+#reglette div{position:absolute;left:0;right:0;bottom:12px;height:16px;-webkit-mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent)}#reglette div::after{content:'';position:absolute;left:50%;bottom:0;width:2px;height:16px;margin-left:-1px;border-radius:1px;background:var(--encre)}
+#reglette i{position:absolute;left:50%;bottom:0;height:10px;margin:0!important;transition:transform .09s linear}#reglette u{position:absolute;bottom:0;width:1px;height:6px;background:var(--sombre)}#reglette u.cran_{height:10px;background:var(--doux)}
+.duree_{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* le rappel : la date, puis deux roues, l'heure et les minutes */
 #voile{position:absolute;inset:0;z-index:5}#voile[hidden],#cadran[hidden]{display:none}
 #cadran{flex:none;position:relative;z-index:6;margin:6px 12px calc(max(var(--bas),14px) + 4px);background:var(--fond);border:1px solid var(--trait);border-radius:27px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}

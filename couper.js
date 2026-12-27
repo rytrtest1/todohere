@@ -21,7 +21,7 @@
   const decoupe = s => s.split(/\s*(?:,(?!\d)|;|\n|•|\s\+\s)\s*/).map(x => net(x).replace(/^(?:(?:et )?puis|ensuite|et aussi|et) /i, '')).filter(Boolean);
   const etDernier = l => { const k = l.length - 1, m = /^(.+?)\s+et\s+(.+)$/i.exec(l[k] || ''); return m ? [...l.slice(0, k), net(m[1]), net(m[2])] : l; };
   // un morceau qui ne dit qu'un moment, un lieu, une importance… précise la tâche, il n'en est pas une
-  const precise = (s, now) => { const lu = Q.lire(s, now); return !!(lu.q && lu.seul || lu.seulOu || lu.seulImp || lu.seulCran || lu.seulRappel || lu.sans && !lu.mot) || /^(?:rappelle-moi|rappel|sans date|important|urgent)$/.test(sans(s)); };
+  const precise = (s, now) => { const lu = Q.lire(s, now); return !!(lu.q && lu.seul || lu.seulOu || lu.seulImp || lu.seulCran || lu.seulRappel || lu.sans && !lu.mot) || /^(?:rappelle-moi|rappel(?: .+)?|sans date|important|urgent)$/.test(sans(s)); };
 
   function enListe(titre, items, attr, now) {
     const l = items.map(net).filter(Boolean); if (l.length < 2) return null;

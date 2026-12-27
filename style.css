@@ -63,7 +63,7 @@ button{cursor:pointer;touch-action:manipulation}
 #liste path{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .25s ease-out}
 #liste .rond svg{width:13px;height:13px;margin:6.5px 0 0 3px;stroke-width:2;stroke:var(--sombre)}#liste .rond path{stroke-width:2.7}#liste .proche .rond svg{stroke:var(--doux)}
 /* glisser : la tâche suit le doigt, le signe apparaît derrière, et s'éclaire quand lâcher suffit */
-#liste li{position:relative;touch-action:pan-y}
+#liste li{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #liste li>.rond,#liste li>.mots,#liste li>.signes{transform:translateX(var(--x,0px))}
 #liste li.rend>.rond,#liste li.rend>.mots,#liste li.rend>.signes{transition:transform .32s cubic-bezier(.32,.72,.2,1)}
 #liste .part{opacity:0;transition:opacity .25s}
@@ -150,7 +150,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #liste .cloche{min-height:40px;padding:0;font-size:15px;color:var(--sombre)}
 #liste .cloche svg{width:18px;height:18px;margin-right:8px}
 #liste .rap{position:relative;width:fit-content;display:none}#liste .ouverte .rap{display:flex}#liste .rap button{display:flex;align-items:center;min-height:40px;margin:0 -8px 0 -10px;padding:0 8px 0 10px;color:inherit}#liste .ouverte .rap span{color:inherit!important;min-height:40px;display:flex;align-items:center}#liste .rap.oui{color:var(--encre)}
-.rap input{position:absolute;inset:0 -14px 0 27px;width:calc(100% - 13px);height:100%;opacity:0;font-size:16px;cursor:pointer}.rap input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.rap:has(input:focus-visible) span{outline:1.5px solid var(--sombre);outline-offset:3px;border-radius:4px}
+.rap input{position:absolute;inset:0 -14px 0 27px;width:calc(100% - 13px);height:100%;opacity:0;font-size:16px;cursor:pointer}.rap input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.rap:not(.oui) input{left:-10px;width:calc(100% + 24px)}#liste .rap.offre input{pointer-events:none}#liste .rap.attend,#liste .son.attend[aria-pressed=false]{color:var(--doux)}#liste .son.attend .barre{opacity:0!important}.rap:has(input:focus-visible) span{outline:1.5px solid var(--sombre);outline-offset:3px;border-radius:4px}
 #rien{padding:24px 24px 0 50px;font-size:19px;line-height:24px}
 #bulle{margin:0 12px;min-height:54px;border-radius:27px;padding:0 0 0 37px;border-color:var(--trait)}
 #mot{height:52px}#ok{width:40px;margin-right:5px}
@@ -225,6 +225,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* le point d'exclamation n'est là que s'il a quelque chose à dire */
 #fort{position:absolute;top:0;right:12px;width:48px;display:none!important}#fort.choisi,.ecrit #fort{display:flex!important}#fort span{display:none}#fort svg{stroke-width:1.7}
 /* filtrée : une ligne au-dessus de la première tâche le dit, et la toucher enlève tout */
+#faites_,#jeter_{position:absolute;top:0;width:44px;height:48px;display:none;place-items:center;color:var(--encre)}#faites_{left:9px}#jeter_{right:9px}#faites_ svg,#jeter_ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}.plusieurs :is(#faites_,#jeter_){display:grid}.plusieurs :is(#dates,#loupe){display:none}.plusieurs #liste>li:not(.choisie,.jourtitre){opacity:.55}.plusieurs .choisie circle{fill:var(--encre);stroke:var(--encre)}.plusieurs #liste .son{pointer-events:none}
 #averti{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 -10px;padding:0 24px;font-size:15px;line-height:20px;text-align:left;color:var(--encre);white-space:nowrap}#averti svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}#averti:has(~#liste.eteint){opacity:.45}
 /* trois niveaux, partout les mêmes. Blanc : actif, on filtre avec, ou on l'a dit. Gris : en attente, on peut filtrer avec, ou l'appli le suppose. Sombre : en veille, rien à filtrer, ou rien de dit. */
 #moment button:not(.choisi),.ecrit #moment button:not(.choisi){color:#626262}#moment button.pret:not(.choisi),#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}

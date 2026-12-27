@@ -205,7 +205,7 @@ const Quand = (() => {
   const decaler = (t, avant) => {
     if (!t.al || !avant || !t.q) return; const memes = avant.h && !avant.dit && t.q.h && !t.q.dit, x = q => de(q.j, memes ? q.h : '12:00'), e = +x(t.q) - +x(avant); if (!e) return;
     const jours = Math.round((de(t.q.j, '12:00') - de(avant.j, '12:00')) / (24 * H)), d = de(iso(plus(de(t.al.j, '12:00'), jours)), t.al.h); if (memes && t.al.j === avant.j) d.setTime(+d + e - (de(t.q.j, '12:00') - de(avant.j, '12:00')));
-    t.al = { j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) };
+    t.al = { ...t.al, j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) };
   };
   function renouveler(t, now) { const q = t.q && { ...t.q }; suivante(t, now); decaler(t, q); }
   function suivante(t, now) {
@@ -343,10 +343,10 @@ const Quand = (() => {
   /** « jeudi 18 h », « la veille à 20 h », « 2 jours avant », « 30 min avant » -> { j, h } ; q : le moment de la tâche */
   function exact(txt, q, now) {
     const n = sans(txt.normalize('NFC').replace(/[’`´]/g, "'").replace(/\s+/g, ' ').trim()).replace(/[\s.!)]+$/, ''), a_ = q && q.j; let m;
-    const heureDe = x => { if (!x) return MATIN; const lu = lireMoment(/^(?:a|vers) /.test(x) ? x : 'a ' + x, now), y = lu.q && lu.seul ? lu : lireMoment(x, now); return y.q && y.seul && y.heureSeule ? y.q.dit ? HEURES[y.q.dit] || MATIN : y.q.h : null; };
-    if ((m = new RegExp("^(?:(la veille)|(le jour meme)|(" + nn + ") (jour|semaine)s? avant)(?:,? (.+))?$").exec(n))) { const h = a_ && heureDe(m[5]); return h ? { j: iso(plus(de(a_, '12:00'), m[1] ? -1 : m[2] ? 0 : -nb(m[3]) * (m[4] === 'semaine' ? 7 : 1))), h } : null; }
+    let flou = 0; const heureDe = x => { flou = 1; if (!x) return MATIN; const lu = lireMoment(/^(?:a|vers) /.test(x) ? x : 'a ' + x, now), y = lu.q && lu.seul ? lu : lireMoment(x, now); return y.q && y.seul && y.heureSeule ? y.q.dit ? HEURES[y.q.dit] || MATIN : (flou = 0, y.q.h) : null; };
+    if ((m = new RegExp("^(?:(la veille)|(le jour meme)|(" + nn + ") (jour|semaine)s? avant)(?:,? (.+))?$").exec(n))) { const h = a_ && heureDe(m[5]); return h ? { j: iso(plus(de(a_, '12:00'), m[1] ? -1 : m[2] ? 0 : -nb(m[3]) * (m[4] === 'semaine' ? 7 : 1))), h, ...(flou && { flou: 1 }) } : null; }
     if ((m = new RegExp("^(?:(une demi[- ]heure)|(un quart d'heure)|(" + nn + ") ?(min|mn|minutes?|h|heures?)) avant$").exec(n))) { if (!a_ || !q.h || q.dit) return null; const d = new Date(+de(a_, q.h) - 6e4 * (m[1] ? 30 : m[2] ? 15 : nb(m[3]) * (m[4][0] === 'h' ? 60 : 1))); return { j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }; }
-    for (const x of [n, 'a ' + n]) { const lu = lireMoment(x, now); if (lu.q && lu.seul && !lu.r) return { j: lu.heureSeule && a_ ? a_ : lu.q.du || lu.q.j, h: lu.q.dit ? HEURES[lu.q.dit] || MATIN : lu.q.h || MATIN }; } return null;
+    for (const x of [n, 'a ' + n]) { const lu = lireMoment(x, now); if (lu.q && lu.seul && !lu.r) return { j: lu.heureSeule && a_ ? a_ : lu.q.du || lu.q.j, h: lu.q.dit ? HEURES[lu.q.dit] || MATIN : lu.q.h || MATIN, ...((lu.q.dit || !lu.q.h) && { flou: 1 }) }; } return null;
   }
   const PUIS = /^(.*\S)[\s,;:(–-]+(?:et |avec )?(?:(?:mets|mettre|ajoute) )?(?:un )?(?:rappel(?![\w-])|rappelle[- ]moi|previens[- ]moi)\s*:?\s+(.+)$/, PAS_PUIS = /(?:^|\s)(?:faire|envoyer|mettre|prendre|programmer|prevoir|vaccin|dose|un|le|mon|son|ce|du)$/;
   function lire(phrase, now) {
@@ -555,9 +555,7 @@ const Quand = (() => {
     return n;
   }
   // ---------- quand rappeler ----------
-  // Rien ne sonne de soi-même. Demandé (« rappelle-moi », ou la cloche), une heure dite sonne à cette heure-là, une limite la veille à 9 h.
-  // Choisi (« rappel jeudi 18 h », ou dans la note ouverte) : ce jour-là, à cette heure-là, et rien d'autre.
-  // Demandé (« rappelle-moi », ou la cloche), il trouve toujours un moment.
+  // Rien ne sonne à une heure qu'on n'a pas dite ou choisie. Demandé sans heure, l'appli demande laquelle.
   let MATIN = '09:00'; // l'heure des rappels du matin, réglée dans les paramètres
   const regler = o => { if (o.matin) MATIN = o.matin; };
   const HEURES = { matin: '09:00', midi: '12:00', 'après-midi': '14:00', soir: '19:00' };
@@ -575,7 +573,17 @@ const Quand = (() => {
     if (q.h) return new Date(+de(q.j, q.h) - H);
     return de(q.j, MATIN);
   }
+  // une heure dite, et rien d'autre : ni « le matin », ni « avant 18 h »
+  const pile = q => !!(q && q.h && !q.dit && !q.avant);
+  // demandé sans dire l'heure : la cloche attend, rien n'est programmé
+  const attend = t => !t.fait && t.rappel === true && (t.al ? !!t.al.flou : !pile(t.q));
   function rappel(t, now) {
+    if (t.rappel === false || t.fait || t.al && t.al.flou) return null;
+    if (!t.al && (!t.rappel || !pile(t.q))) return null;
+    const d = t.al ? de(t.al.j, t.al.h) : de(t.q.j, t.q.h); return +d > (t.depuis || 0) ? d : null;
+  }
+  // le moment proposé dans le calendrier du téléphone, jamais posé tout seul (et l'ancienne façon, pour ceux qui l'avaient)
+  function ancien(t, now) {
     if (t.rappel === false || t.fait) return null;
     if (t.al) { const d = de(t.al.j, t.al.h); return +d > (t.depuis || 0) ? d : null; }
     if (!t.rappel) return null; // la cloche se tait tant qu'on ne l'a pas demandée
@@ -586,5 +594,5 @@ const Quand = (() => {
   }
   const direRappel = (d, now) => { const x = dire({ j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }, now); return 'rappel ' + (/^\d+ h|^mi/.test(x) ? 'à ' : '') + x; };
   const auto = (t, now) => calcul(t, now, false); // l'ancienne façon, pour ceux qui l'avaient
-  return { auto, regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
+  return { attend, ancien, auto, regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
 })();

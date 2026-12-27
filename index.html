@@ -19,17 +19,17 @@
 <main id="appli">
 <section id="alerte" role="alert" hidden><p></p><p></p><div><button type="button">fait</button><button type="button">dans une heure</button><button type="button">vu</button></div></section>
 <label id="frisson" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
-<button type="button" id="passer" hidden>passer</button>
-<div id="tete"><button type="button" id="dates" aria-label="les dates" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><rect x="2.8" y="3.6" width="13.4" height="11.8" rx="2.4"/><path d="M2.8 7.4h13.4M6.3 2v3M12.7 2v3"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button><h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button></div>
+<div id="tete"><h1><button type="button" id="nom" aria-label="to do here, paramètres">to do here</button></h1><button type="button" id="loupe" aria-label="chercher" hidden><svg viewBox="0 0 19 18" aria-hidden="true"><circle cx="8.6" cy="8" r="5"/><path d="M12.4 11.8l3.6 3.6"/></svg><svg class="croix" viewBox="0 0 19 18" aria-hidden="true"><path d="M4.7 4.2l9.6 9.6M14.3 4.2l-9.6 9.6"/></svg></button></div>
+<button type="button" id="averti" aria-label="enlever le filtre" hidden><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
 <p id="rien" hidden></p>
 <ul id="liste" aria-label="à faire"></ul>
-<div id="dessus"><p id="guide" aria-live="polite"><span></span><span></span></p><div id="moment" role="group" aria-label="en ce moment"><button type="button" id="temps"></button><button type="button" id="lieu"></button><button type="button" id="energie"></button><button type="button" id="fort"></button></div><button id="annuler" type="button" hidden>annuler</button></div>
+<div id="dessus"><p id="guide" aria-live="polite"><span></span><span></span></p><div id="moment" role="group" aria-label="jour, durée, lieu, énergie"><div id="pour"><button type="button" id="date"></button><input id="pourjour" type="date" tabindex="-1" aria-label="le jour"></div><button type="button" id="temps"></button><button type="button" id="lieu"></button><button type="button" id="energie"></button><button type="button" id="fort"></button></div><button id="annuler" type="button" hidden>annuler</button></div>
 <form id="bulle" autocomplete="off">
 <div id="champ"><p id="gris" aria-hidden="true"><b></b><span></span></p><input id="mot" type="text" enterkeyhint="done" autocapitalize="none" placeholder="écris ou dicte" aria-label="une chose à faire"></div>
 <button id="ok" type="submit" aria-label="ajouter"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 18V4M5 10l6-6 6 6"/></svg></button>
 <button id="micro" type="button" aria-label="dicter"><svg viewBox="0 0 21 21" aria-hidden="true"><rect x="7.7" y="2.6" width="5.6" height="9.8" rx="2.8"/><path d="M4.6 9.8a5.9 5.9 0 0 0 11.8 0M10.5 15.8v2.8"/></svg></button>
 </form>
-<p id="lu" aria-live="polite"><b></b><span></span><input id="pourjour" type="date" tabindex="-1" aria-label="changer la date"></p>
+<p id="lu" aria-live="polite"><b></b><span></span></p>
 <section id="apporter" hidden aria-label="importer une liste">
 <h2>to do here</h2>
 <div id="source">

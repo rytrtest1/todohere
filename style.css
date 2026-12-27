@@ -202,14 +202,11 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 /* les listes dépliées : les mêmes ronds, un cran plus loin que ceux des tâches */
 li.dep:not(.fait) .sous:not(:empty){display:block;margin:2px 0 4px}
 li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
-#dates{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}#dates[hidden]{display:none}
-#dates svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#dates .croix,#dates.choisi svg{display:none}#dates.choisi .croix{display:block}#dates.choisi{color:var(--encre)}
-#tete:has(~#liste.eteint) :is(#dates,#loupe){opacity:.45}.lecon :is(#dates,#loupe){visibility:hidden}#appli:not(.cherche):has(.ecrit) :is(#dates,#loupe){opacity:.45}
+#tete:has(~#liste.eteint) #loupe{opacity:.45}#appli:not(.cherche):has(.ecrit) #loupe{opacity:.45}
 #liste .jourtitre{display:flex;align-items:flex-end;min-height:54px;padding:0 24px 5px 12px;font-size:15px;line-height:20px;color:var(--doux);pointer-events:none}#liste .jourtitre:first-child{min-height:28px}#liste.eteint .jourtitre{opacity:.45}
-.dates #dessus:not(.ecrit) #moment{opacity:0;pointer-events:none}
 #loupe{position:absolute;right:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}
 #loupe svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#loupe .croix,#loupe.choisi svg{display:none}#loupe.choisi .croix{display:block}#loupe.choisi{color:var(--encre)}
-.cherche #moment,.cherche #dates{opacity:0;pointer-events:none}
+.cherche #moment,.cherche #averti{opacity:0;pointer-events:none}
 /* soulevée : elle suit le doigt, les autres lui font place */
 #liste .tenue{z-index:2;background:var(--fond)}#liste.bouge li:not(.tenue){transition:transform .22s cubic-bezier(.32,.72,.2,1)}
 #moment{grid-template-columns:repeat(3,94px)}
@@ -217,18 +214,21 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* l'introduction : la phrase juste au-dessus des signes, là où est le doigt ; le signe attendu respire */
 #guide{position:absolute;left:0;right:0;bottom:100%;margin:0;padding:40px 24px 14px;text-align:center;font-size:19px;line-height:25px;color:var(--encre);background:linear-gradient(transparent,#000 34px);opacity:0;transition:opacity .3s;pointer-events:none;text-wrap:balance;white-space:pre-line}
 #guide.vu{opacity:1}#guide span{display:block}#guide span+span{font-size:15px;line-height:22px;margin-top:2px;color:var(--doux)}
-#passer{position:absolute;z-index:3;right:0;top:calc(var(--haut) + 6px);min-height:44px;padding:0 24px;font-size:15px;color:var(--doux)}
-.lecon #liste{pointer-events:none;overflow:hidden}.lecon #nom{pointer-events:none}.lecon #micro{pointer-events:none}
-.lecon #liste .rond svg{opacity:.7}
-#moment .appelle{color:var(--encre);animation:appelle 1.5s ease-in-out infinite}@keyframes appelle{0%,100%{transform:scale(1);color:var(--doux)}50%{transform:scale(1.28);color:var(--encre)}}
+
 /* ce que l'appli suppose : gris. Ce qui a été dit ou touché : blanc */
-#fort,.ecrit #energie,.montre-aussi #energie{display:none!important}.ecrit #fort,.montre-aussi #fort{display:flex!important}
-.ecrit #moment button:not(.choisi){color:#666}#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}
+#moment{grid-template-columns:repeat(3,90px)}@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
+/* tout à gauche, à part : les jours. Au centre : le temps, le lieu, l'énergie. Tout à droite : important */
+#pour{position:absolute;left:12px;top:0;width:48px;display:grid}#pour span{display:none}#pourjour{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;font-size:16px;pointer-events:none}.ecrit #pourjour{pointer-events:auto}
+#pourjour::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+/* le point d'exclamation n'est là que s'il a quelque chose à dire */
+#fort{position:absolute;top:0;right:12px;width:48px;display:none!important}#fort.choisi,.ecrit #fort{display:flex!important}#fort span{display:none}#fort svg{stroke-width:1.7}
+/* filtrée : une ligne au-dessus de la première tâche le dit, et la toucher enlève tout */
+#averti{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:10px 0 -10px;padding:0 24px;font-size:15px;line-height:20px;text-align:left;color:var(--encre);white-space:nowrap}#averti svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}#averti:has(~#liste.eteint){opacity:.45}
+/* trois niveaux, partout les mêmes. Blanc : actif, on filtre avec, ou on l'a dit. Gris : en attente, on peut filtrer avec, ou l'appli le suppose. Sombre : en veille, rien à filtrer, ou rien de dit. */
+#moment button:not(.choisi),.ecrit #moment button:not(.choisi){color:#626262}#moment button.pret:not(.choisi),#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}
 #liste .cloche.devine{color:var(--doux)}
 #moment .barre{display:none}#liste .dv span{display:inline;width:auto}
-#liste .dv{display:flex;flex-direction:row;gap:12px;font-size:15px;line-height:20px;color:var(--doux);white-space:nowrap}.dv .devine{color:var(--sombre)}#liste .ouverte .dv,#liste .dv:empty{display:none}
-#lu{position:relative}#pourjour{position:absolute;inset:0 auto 0 0;width:70%;height:100%;margin:0;opacity:0;font-size:16px;pointer-events:none}#lu.date #pourjour{pointer-events:auto}
-#pourjour::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%}
+#liste .dv{display:flex;flex-direction:row;gap:12px;font-size:15px;line-height:20px;color:var(--doux);white-space:nowrap}.dv .devine{color:var(--sombre)}#liste .dv .fort{color:var(--encre)}#liste .dv .fort.devine{color:var(--sombre)}#liste .dv .fort{font-weight:600}#liste .ouverte .dv,#liste .dv:empty{display:none}
 #installer{position:absolute;inset:0;z-index:6;background:#000;padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 18px);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:auto;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
 #installer h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.17em;padding-left:.17em;text-transform:uppercase;line-height:44px}
 #logo{flex:none;width:111px;height:109px;margin:clamp(10px,5vh,44px) 0 clamp(16px,4vh,34px);fill:none;stroke:#707070;stroke-width:5.8}#logo path+path{stroke:var(--encre)}

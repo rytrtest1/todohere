@@ -23,6 +23,7 @@ button{cursor:pointer;touch-action:manipulation}
 @media (max-width:374px){#moment button{font-size:14px}#moment span:not(:empty){margin-left:4px}}
 #liste{flex:1;margin:0;padding:6px 12px 24px;list-style:none;overflow:hidden auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #liste::-webkit-scrollbar{display:none}
+#liste .rangee{opacity:1!important;animation:rangee 2.6s ease-out!important}@keyframes rangee{0%,55%{background:#161616;border-radius:18px}100%{background:#16161600;border-radius:18px}}#liste .rangee.cachee .mots>span:first-child{animation:dite 2.6s ease-out}@keyframes dite{0%,60%{color:var(--encre)}}
 #liste .neuve{animation:la .34s cubic-bezier(.32,.72,.2,1)}
 @keyframes la{from{opacity:0;transform:translateY(-10px)}}
 #liste li{display:flex;align-items:flex-start;border-radius:22px;transition:background .3s}

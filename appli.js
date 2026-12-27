@@ -69,7 +69,7 @@
        son.style.visibility = voirSon ? '' : 'hidden';
       son.setAttribute('aria-pressed', !!r); son.setAttribute('aria-label', r ? 'couper le rappel' : 'remettre le rappel');
       im.innerHTML = FORT; im.append('important'); im.setAttribute('aria-label', t.imp ? 'important' : 'pas important');
-      tp.innerHTML = HORLOGE; tp.append(Quand.MOT_T[t.tps || 0] || 'temps'); tp.setAttribute('aria-pressed', !!t.tps); tp.setAttribute('aria-label', 'temps : ' + (Quand.MOT_T[t.tps || 0] || 'non précisé'));
+      tp.innerHTML = HORLOGE; tp.append(Quand.direTemps(t) || 'temps'); tp.setAttribute('aria-pressed', !!t.tps); tp.setAttribute('aria-label', 'temps : ' + (Quand.direTemps(t) || 'non précisé'));
       nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!t.nrj); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || 0] || 'non précisée'));
       im.setAttribute('aria-pressed', !!t.imp);
       ou.innerHTML = REPERE; ou.append(t.ou || 'lieu'); ou.setAttribute('aria-pressed', !!t.ou); ou.setAttribute('aria-label', 'où ça se fait : ' + (t.ou || 'partout'));
@@ -154,7 +154,7 @@
     // « chaque lundi » : un toucher, et c'est une seule fois
     bo.onclick = e => { e.stopPropagation(); if (t.r) { t.rAvant = t.r; t.r = null; } else { t.r = t.rAvant; delete t.rAvant; } garder(); date(); };
     // temps et énergie : rien, puis un cran à chaque toucher, puis rien
-    tp.onclick = e => { e.stopPropagation(); t.tps = ((t.tps || 0) + 1) % 4; t.cran = 1; garder(); date(); };
+    tp.onclick = e => { e.stopPropagation(); t.tps = ((t.tps || 0) + 1) % 4; delete t.min; t.cran = 1; garder(); date(); };
     nr.onclick = e => { e.stopPropagation(); t.nrj = ((t.nrj || 0) + 1) % 4; t.cran = 1; garder(); date(); };
     ou.onclick = e => { e.stopPropagation(); t.ou = suivant(t.ou); t.main = 1; garder(); date(); };
     im.onclick = e => { e.stopPropagation(); t.imp = !t.imp; delete t.rang; garder(); date(); };
@@ -177,7 +177,7 @@
       const m = s.textContent.trim().replace(/\s+/g, ' '); if (!m || m === t.mot) return;
       const co = Quand.couper(m, new Date()), lu = co.length === 1 && co[0].sous ? co[0] : Quand.lire(m, new Date()); t.mot = lu.mot; if (lu.sous) t.sous = [...(t.sous || []), ...lu.sous.map(m => ({ m, f: 0 }))];
       const avant = t.q; if (lu.q) { t.q = lu.heureSeule && t.q && !lu.r ? { ...lu.q, j: t.q.j } : lu.q; if (lu.r) { t.r = lu.r; delete t.rAvant; } } // « 10 h » ajouté à « lundi » reste lundi
-      if (lu.tps) t.tps = lu.tps; if (lu.nrj) t.nrj = lu.nrj; if ('ou' in lu) t.ou = lu.ou; if ('imp' in lu) t.imp = lu.imp; if ('rappel' in lu) t.rappel = lu.rappel; if (lu.al) t.al = lu.al; else if (lu.q) Quand.decaler(t, avant); if (lu.q || 'rappel' in lu) { t.depuis = Date.now(); delete t.fixe; }
+      if (lu.tps) { t.tps = lu.tps; t.min = lu.min; } if (lu.nrj) t.nrj = lu.nrj; if ('ou' in lu) t.ou = lu.ou; if ('imp' in lu) t.imp = lu.imp; if ('rappel' in lu) t.rappel = lu.rappel; if (lu.al) t.al = lu.al; else if (lu.q) Quand.decaler(t, avant); if (lu.q || 'rappel' in lu) { t.depuis = Date.now(); delete t.fixe; }
       garder(); // un jour écrit en corrigeant compte aussi
     }
 
@@ -288,7 +288,7 @@
   let encours = null; // les trois valeurs de la tâche qu'on écrit ; rien si la bulle est vide
   function moment() {
     const x = encours || S, t = !!encours; poser('lieu', (t ? x.ou : x.lieu) || '', t ? 'où ça se fait' : 'où tu es');
-    poser('temps', Quand.MOT_T[x.tps || 0], t ? 'le temps que ça prend' : 'le temps que tu as'); poser('energie', Quand.MOT_N[x.nrj || 0], t ? 'l’énergie que ça demande' : 'l’énergie que tu as');
+    poser('temps', Quand.direTemps(x), t ? 'le temps que ça prend' : 'le temps que tu as'); poser('energie', Quand.MOT_N[x.nrj || 0], t ? 'l’énergie que ça demande' : 'l’énergie que tu as');
   }
   let vue = '';
   // Chercher : la bulle devient la recherche. Elle regarde partout, aussi dans les listes, les autres lieux et ce qui a été fait aujourd'hui.
@@ -328,7 +328,7 @@
   const monte = x => { if (!calme) x.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); };
   function recu(t) {
     clearTimeout(retour); const k = trop(t); moment(); if (!k || dates) return;
-    poser(k, k === 'lieu' ? t.ou : k === 'temps' ? Quand.MOT_T[t.tps] : Quand.MOT_N[t.nrj], ''); retour = setTimeout(moment, 1400); monte($(k).lastChild);
+    poser(k, k === 'lieu' ? t.ou : k === 'temps' ? Quand.direTemps(t) : Quand.MOT_N[t.nrj], ''); retour = setTimeout(moment, 1400); monte($(k).lastChild);
   }
 
   // Rien n'est demandé. Après un court silence, ce qui pourrait encore se dire apparaît en gris au bout de la phrase : quand, où.
@@ -348,16 +348,16 @@
     return { t, quoi, seule, nu: true, c };
   }
   // plusieurs tâches d'un coup : on n'annonce que ce qu'elles ont toutes
-  const commun = l => { const o = {}; for (const k of ['ou', 'tps', 'nrj', 'imp']) if (l.every(x => x[k] && x[k] === l[0][k])) o[k] = l[0][k]; if (l.every(x => x.q && x.q.j === (l[0].q || {}).j && x.q.h === l[0].q.h)) o.q = l[0].q; return o; };
+  const commun = l => { const o = {}; for (const k of ['ou', 'tps', 'min', 'nrj', 'imp']) if (l.every(x => x[k] && x[k] === l[0][k])) o[k] = l[0][k]; if (l.every(x => x.q && x.q.j === (l[0].q || {}).j && x.q.h === l[0].q.h)) o.q = l[0].q; return o; };
   // ce qui complète la tâche d'avant. « rappel jeudi 18 h » : le moment où ça sonne, sans toucher à sa date
-  const repond = (v, qui, now) => { if (ouverte && ouverte.t === qui) { const p = Quand.preciser(v, qui, now); if (p) return p; } const r = Quand.reponse(v, now); if (!r || !r.alarme) return r; const al = Quand.exact(r.alarme, qui.q, now); return al && { al, rappel: true }; };
+  const repond = (v, qui, now) => { if (ouverte && ouverte.t === qui) { const p = Quand.preciser(v, qui, now); if (p) return p; } const r = Quand.reponse(v, now) || (/\s/.test(v) ? Quand.preciser(v, qui, now) : null); if (!r || !r.alarme) return r; const al = Quand.exact(r.alarme, qui.q, now); return al && { al, rappel: true }; };
   const heureDe = al => al && rappelCourt(new Date(al.j + 'T' + al.h), new Date());
   function pret() {
     if (cherche) { const q = mot.value.trim(), n = q ? S.taches.filter(t => trouve(t, q)).length : 0; clearTimeout(silence); $('gris').classList.remove('vu'); encours = null; $('dessus').classList.remove('ecrit'); $('ok').classList.remove('vu'); $('micro').classList.remove('cache'); dire('', q ? n ? n + (n > 1 ? ' trouvées' : ' trouvée') : 'rien trouvé' : ''); return; }
     const now = new Date(), v = mot.value.trim(), r = v && derniere ? repond(v, derniere, now) : null, plein = v && !r ? viser(v) || rejoint(v) : null, lus = v && !r && !plein ? Quand.couper(v, now) : [], lu = lus.length === 1 ? lus[0] : lus.length ? commun(lus) : v && !plein ? Quand.lire(v, now) : {};
     $('dessus').classList.toggle('ecrit', !!v); $('ok').classList.toggle('vu', !!v && !ecoute); $('micro').classList.toggle('cache', !!v && !ecoute); clearTimeout(silence);
     $('gris').classList.remove('vu'); if (!v) { posee = null; choix = {}; }
-    encours = v ? { ...(r ? { ou: derniere.ou, tps: derniere.tps, nrj: derniere.nrj } : {}), ...Object.fromEntries(['ou', 'tps', 'nrj'].filter(k => k in (r || lu)).map(k => [k, (r || lu)[k]])), ...choix } : null; clearTimeout(retour); moment();
+    encours = v ? { ...(r ? { ou: derniere.ou, tps: derniere.tps, min: (r.tps ? r : derniere).min, nrj: derniere.nrj } : {}), ...Object.fromEntries(['ou', 'tps', 'min', 'nrj'].filter(k => k in (r || lu)).map(k => [k, (r || lu)[k]])), ...choix } : null; clearTimeout(retour); moment();
     const connu = lu.q || lu.sans || lu.revient || r;
     const futur = r ? { ...derniere, ...('q' in r ? { q: rejoindre(r, derniere), r: regle(r, derniere) } : {}), ...('rappel' in r ? { rappel: r.rappel } : {}), ...('al' in r ? { al: r.al } : {}), ...('imp' in r ? { imp: r.imp } : {}), ...('ou' in r ? { ou: r.ou } : {}), depuis: +now, fixe: 0 } : { mot: lu.mot || '', q: lu.q, r: lu.r, rappel: lu.rappel, al: lu.al, imp: lu.imp }, x = v ? prochain(futur, now) : null, plus = !!x;
     if (r) dire(derniere.mot, [...('q' in r ? [r.q ? Quand.direPreuve(futur, now) : 'sans date'] : []), ...('imp' in r ? [r.imp ? 'important' : 'pas important'] : []), ...('rappel' in r && !x ? [r.al ? 'ce moment est déjà passé' : 'sans rappel'] : [])].join(', '), plus, heureDe(r.al));
@@ -413,7 +413,7 @@
       if (guide && x === EXEMPLES[2]) guider('dis le temps, l’énergie, le lieu', 'ou touche les signes en écrivant'); else if (guide && x === EXEMPLES[0]) guider('à toi', 'écris comme tu parles');
       if (calme) g.textContent = x; else for (let k = 1; k <= x.length; k++) { g.textContent = x.slice(0, k); $('gris').scrollLeft = 1e4; await attendre(x[k - 1] === ' ' ? 75 : 48); if (!la()) return montre === moi && taire(); }
       await attendre(260); if (!la()) return montre === moi && taire();
-      const n = new Date(), lu = Quand.couper(x, n)[0], f = { mot: lu.mot, q: lu.q, r: lu.r }; encours = { ou: lu.ou, tps: lu.tps, nrj: lu.nrj }; moment(); dire('', [lu.q && Quand.direPreuve(f, n), lu.sous && lu.sous.length + ' sous-tâches'].filter(Boolean).join(', '), !!prochain(f, n));
+      const n = new Date(), lu = Quand.couper(x, n)[0], f = { mot: lu.mot, q: lu.q, r: lu.r }; encours = { ou: lu.ou, tps: lu.tps, min: lu.min, nrj: lu.nrj }; moment(); dire('', [lu.q && Quand.direPreuve(f, n), lu.sous && lu.sous.length + ' sous-tâches'].filter(Boolean).join(', '), !!prochain(f, n));
       await attendre(2400); if (!la()) return montre === moi && taire();
       encours = {}; moment(); dire('', ''); if (!calme) for (let k = x.length; k >= 0; k -= 2) { g.textContent = x.slice(0, k); await attendre(14); if (!la()) return montre === moi && taire(); }
       g.textContent = ''; await attendre(380); if (!la()) return montre === moi && taire();
@@ -536,7 +536,7 @@
     const qui = derniere, r = qui && !qui.fait && S.taches.includes(qui) ? repond(m, qui, new Date()) : null;
     if (r) {
       const avant = qui.q; if ('q' in r) { qui.r = regle(r, qui); if (r.q) qui.q = rejoindre(r, qui); else { qui.q = null; qui.sans = 1; } }
-      if (r.tps) qui.tps = r.tps; if (r.nrj) qui.nrj = r.nrj; if ('ou' in r) { qui.ou = r.ou; } if ('imp' in r) qui.imp = r.imp; if ('rappel' in r) qui.rappel = r.rappel; if (r.al) qui.al = r.al; else if (r.q) Quand.decaler(qui, avant); if ('q' in r || 'rappel' in r) qui.depuis = Date.now(); delete qui.fixe; if (prochain(qui, new Date())) { frisson(); if ('q' in r || 'rappel' in r) autoriser(); }
+      if (r.tps) { qui.tps = r.tps; qui.min = r.min; } if (r.nrj) qui.nrj = r.nrj; if ('ou' in r) { qui.ou = r.ou; } if ('imp' in r) qui.imp = r.imp; if ('rappel' in r) qui.rappel = r.rappel; if (r.al) qui.al = r.al; else if (r.q) Quand.decaler(qui, avant); if ('q' in r || 'rappel' in r) qui.depuis = Date.now(); delete qui.fixe; if (prochain(qui, new Date())) { frisson(); if ('q' in r || 'rappel' in r) autoriser(); }
       if (Object.keys(choix).length) { Object.assign(qui, choix); }
       mot.value = S.brouillon = ''; pret(); garder(); if (ouverte) { ouverte.relire(); return; } if (!qui.q) dates = false; montrer(qui); recu(qui); return;
     }
@@ -563,7 +563,7 @@
     const t = { mot: lu.mot, dit: m, q: lu.q, r: lu.r || null, le: Date.now() + k, fait: null }; if (lu.sous) t.sous = lu.sous.map(x => ({ m: x, f: 0 }));
     S.taches.splice(k, 0, t); if ('rappel' in lu) t.rappel = lu.rappel; if (lu.al) t.al = lu.al; t.depuis = t.le; if (prochain(t, new Date())) { frisson(); }
     if (lu.imp) { t.imp = true; }
-    if (lu.tps || lu.nrj) { t.tps = lu.tps || 0; t.nrj = lu.nrj || 0; }
+    if (lu.tps || lu.nrj) { t.tps = lu.tps || 0; t.nrj = lu.nrj || 0; if (lu.min) t.min = lu.min; }
     if (lu.ou) { t.ou = lu.ou; }
     if (Object.keys(doigt).length) { Object.assign(t, doigt); } // désigné au doigt : c'est lui qui a raison
    
@@ -578,7 +578,7 @@
     const x = e.target.closest('button'); if (lecon) return; if (!x || ouverte && !encours) return;
     e.stopPropagation(); clearTimeout(retour);
     if (encours) { // on écrit : le toucher désigne la tâche en cours, le clavier reste ouvert
-      if (x.id === 'lieu') choix.ou = suivant(encours.ou); else if (x.id === 'temps') choix.tps = ((encours.tps || 0) + 1) % 4; else choix.nrj = ((encours.nrj || 0) + 1) % 4;
+      if (x.id === 'lieu') choix.ou = suivant(encours.ou); else if (x.id === 'temps') (choix.tps = ((encours.tps || 0) + 1) % 4, choix.min = 0); else choix.nrj = ((encours.nrj || 0) + 1) % 4;
       pret(); monte(x.lastChild); return;
     }
     if (x.id === 'lieu') { S.lieu = suivant(S.lieu); } else if (x.id === 'temps') { S.tps = ((S.tps || 0) + 1) % 4; } else { S.nrj = ((S.nrj || 0) + 1) % 4; }

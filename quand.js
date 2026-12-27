@@ -252,15 +252,15 @@ const Quand = (() => {
   const MOT_T = ['', 'court', 'moyen', 'long'], MOT_N = ['', 'basse', 'moyenne', 'haute'];
   // « …, court, énergie basse » : on retire de la fin, tant qu'il y en a ; au milieu d'une phrase sans virgule, le mot fait partie de la chose (« mail long »)
   function crans(s) {
-    let t = 0, e = 0, m;
+    let t = 0, e = 0, min = 0, m;
     for (let tour = 0; tour < 3; tour++) {
       const n = sans(s), k = !e && NRJ.find(x => (m = x[1].exec(n)) && franc(n, m)); if (k) { e = k[0]; s = s.slice(0, m.index).trim(); continue; }
       const c = !t && TEMPS.find(x => (m = x[1].exec(n)) && franc(n, m)); if (c) { t = c[0]; s = s.slice(0, m.index).trim(); continue; }
       break;
     }
     const n = sans(s), d = DUREE.exec(n);
-    if (!t && d && !PAS_DUREE.test(n.slice(0, d.index))) { t = +d[1] <= 15 ? 1 : +d[1] <= 60 ? 2 : 3; if (/(?:^|[,(])\s*(?:ca prend |environ )?$/.test(n.slice(0, d.index)) && !n.slice(d.index + d[0].length).trim()) s = s.slice(0, d.index).replace(/[\s,(]*(?:ça prend |environ )?$/i, ''); }
-    return { s, la: { ...(t ? { tps: t } : {}), ...(e ? { nrj: e } : {}) } };
+    if (!t && d && !PAS_DUREE.test(n.slice(0, d.index))) { t = +d[1] <= 15 ? 1 : +d[1] <= 60 ? 2 : 3; min = +d[1]; if (/(?:^|[,(])\s*(?:ca prend |environ )?$/.test(n.slice(0, d.index)) && !n.slice(d.index + d[0].length).trim()) s = s.slice(0, d.index).replace(/[\s,(]*(?:ça prend |environ )?$/i, ''); }
+    return { s, la: { ...(t ? { tps: t } : {}), ...(min ? { min } : {}), ...(e ? { nrj: e } : {}) } };
   }
   /** « jeudi 18 h », « la veille à 20 h », « 2 jours avant », « 30 min avant » -> { j, h } ; q : le moment de la tâche */
   function exact(txt, q, now) {
@@ -305,11 +305,11 @@ const Quand = (() => {
   function lireFort(phrase, now) {
     const s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[\s\u00a0\u202f]+/g, ' ').trim(), n = sans(s); let m, x = null, imp;
     if ((m = FAIBLE.exec(n))) { x = s.slice(0, m.index); imp = false; }
-    else if ((m = FORT_APRES.exec(n)) && !NOMS.test(n.slice(0, m.index))) { x = s.slice(0, m.index); imp = true; }
+    else if ((m = FORT_APRES.exec(n)) && (/[,(]/.test(m[0]) || !NOMS.test(n.slice(0, m.index)))) { x = s.slice(0, m.index); imp = true; }
     else if ((m = FORT_AVANT.exec(n))) { x = s.slice(m[0].length); imp = true; }
     else if ((m = /\s*!{2,}\s*$/.exec(n))) { x = s.slice(0, m.index); imp = true; }
     if (x === null) { // « …, important, rappel » ou « … important demain » : on regarde ce qui reste une fois le jour et le rappel enlevés
-      const lu = lireRappel(phrase, now), k = lu.mot === s.replace(/'/g, '’') ? null : FORT_APRES.exec(sans(lu.mot)); if (!k || !k.index || NOMS.test(sans(lu.mot).slice(0, k.index))) return lu;
+      const lu = lireRappel(phrase, now), k = lu.mot === s.replace(/'/g, '’') ? null : FORT_APRES.exec(sans(lu.mot)); if (!k || !k.index || !/[,(]/.test(k[0]) && NOMS.test(sans(lu.mot).slice(0, k.index))) return lu;
       return { ...lu, mot: propre(lu.mot.slice(0, k.index)), imp: true };
     }
     const reste = propre(x), lu = reste ? lireRappel(reste, now) : { mot: '', q: null };
@@ -366,32 +366,104 @@ const Quand = (() => {
     for (const x of [s, s.slice(c), 'à ' + s.slice(c)]) { const lu = lire(x, now), la = { ...('ou' in lu ? { ou: lu.ou } : {}), ...(lu.tps ? { tps: lu.tps } : {}), ...(lu.nrj ? { nrj: lu.nrj } : {}) }; if (lu.seulOu || lu.seulCran) return la; if (lu.seulImp) return { ...la, imp: lu.imp }; if (lu.seulRappel) return { ...la, rappel: lu.rappel, ...('imp' in lu ? { imp: lu.imp } : {}) }; if (lu.q && lu.seul) return { ...la, q: lu.q, r: lu.r || null, heureSeule: lu.heureSeule, ...('rappel' in lu ? { rappel: lu.rappel } : {}), ...('imp' in lu ? { imp: lu.imp } : {}) }; }
     return null;
   }
-  /** La note est ouverte : « ça prend 15 min », « mets-la vendredi, c'est dehors ». Tout ce qui est dit doit la concerner, sinon null : c'est autre chose. */
-  const VERBE = "(?:(?:ca|cela|il|elle|on|j'en ai|j'ai|y) )?(?:(?:me|m'en|en|va|devrait|doit|peut|y|a) )*(?:prend|prends|prendre|prendra|dure|durer|durera|faut|faudra|faudrait|compte|compter|demande|ai) (?:(?:moi|environ|a peu pres|bien|max|au moins|moins d'|plus d'|pour|au|dans les|genre|en) ?)*";
-  const PETITS = new Set("ca c' c est cela il elle on je j' j y le la les l' l un une de du des d' d et a au en pour par sur mets mettre met mets-le mets-la mettons prend prends prendre prendra dure faut faudra faudrait devrait va vais fais faire fais-le fais-la plutot finalement fait non oui alors euh heu bah ben bon donc sera serait deplace deplace-la deplace-le decale decale-la decale-le reporte reporte-la reporte-le repousse avance change changer passe passer passe-la passe-le date jour heure lieu temps energie duree environ moi me m' te plus tache chose truc note modifie modifier stp svp s'il plait etre peut doit dois genre demande beaucoup juste bien tres assez aussi celle-la celui-la la-bas ici y'a ce cette tout".split(' '));
+  // ---------- ce qui parle de la tâche, et pas la tâche ----------
+  // « j'en ai pour 15 minutes », « il faut que je le fasse mardi », « c'est fatigant », « ça se fait à la maison » : on reconnaît la durée, l'énergie, le jour, le lieu, l'importance ou le rappel,
+  // et s'il ne reste que des petits mots autour, ce bout de phrase n'est pas à faire : il ne va jamais dans le titre.
+  const PETITS = new Set(("ca c' c c'est est cela ce il elle on je j' j y y' en ai a as avoir aura aurai aurais aurait y'en m' me te nous le la les l' l un une de du des d' d et mais ou au aux pour par sur dans mets mettre met mettons mets-le mets-la prend prends prendre prendra prendrait prenne dure durer durera durerait duree demande demander demandera necessite occupe occuper "
+    + "faut faudra faudrait falloir compte compter comptez prevoir prevois prevu prevue besoin affaire question devrait va vais fais fait fasse faire ferai ferais fera font fais-le fais-la faut-il plutot finalement non oui alors euh heu bah ben bon donc sera serait etre soit suis serai peut peux pourrait pourrais doit dois devrais veux voudrais aimerais pense penser crois croire dirais dire suppose avis normalement logiquement gros surement "
+    + "deplace deplace-la deplace-le decale decale-la decale-le reporte reporte-la reporte-le repousse avance change changer passe passer passe-la passe-le date jour moment heure lieu endroit temps energie duree environ peu pres plus moins max maximum minimum grand petit petite bonne tout toute mon pendant durant total peine chrono top casser grossierement tache chose truc note modifie modifier stp svp s'il plait genre juste bien tres super hyper vraiment trop assez aussi encore celle-la celui-la la-bas ici ceci y'a cette mieux ideal ideale possible si se s' ne n' pas que qu' qui quand sachant car parce depuis reste tenir vite fini finie").split(' '));
+  const ADJ = /(?<![\wà-ÿ-])(?:petite|petit|bonne|bon|grosse|gros|grande|grand)s? (?=quarts? |demi|heure|minute)/gi;
+  const PARLE = /(?<![\w-])(?:prend\w*|prenne|dur(?:e|er|era|erait|ee)|en (?:ai|a|aura|aurai|aurais|avoir)|y'en a|avoir|faut|faudra\w*|falloir|compte[rz]?|prevoi[rs]|besoin|temps|affaire|question|moins d|plus d|necessite|demand\w+|occupe\w*|pendant)(?![\w-])/;
+  // ce qui a été dit se relit tel quel : « 15 min », « 1 h 30 » ; choisi au doigt : court, moyen, long
+  const direTemps = t => t.min ? t.min < 60 ? t.min + ' min' : Math.floor(t.min / 60) + ' h' + (t.min % 60 ? ' ' + p2(t.min % 60) : '') : MOT_T[t.tps || 0];
+  /** tout ce que dit ce bout de phrase d'une tâche, ou null s'il dit autre chose */
   function preciser(phrase, t, now) {
-    let s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/\s+/g, ' ').replace(/[\s.!]+$/, '').trim(), m; const o = {}, oter = m => { s = propre(s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)); }, E = r => (m = new RegExp('(?<![\\w-])(?:' + r + ')(?![\\w-])').exec(sans(s)));
+    let s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/\s+/g, ' ').replace(/[\s.!;,]+$/, '').trim(), m; const adj = ADJ.test(s); ADJ.lastIndex = 0; s = s.replace(ADJ, '').replace(/(?:en |c'est |la |le )?(?:dernier délai|date limite|deadline|échéance)\s*:?\s*(?:pour |c'est )?/i, 'avant ').replace(/(?:depuis|de) (?=chez moi|la maison)/i, m => /depuis/i.test(m) ? 'à ' : m).replace(/à chez/i, 'chez').replace(/ de (?:travail|boulot|taf)$/i, '');
+    const o = {}, oter = m => { s = propre_(s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)); }, E = r => (m = new RegExp('(?<![\\w-])(?:' + r + ')(?![\\w-])').exec(sans(s))),
+      // la première qui convienne : dans « à 15 h, ça prend une heure », c'est la seconde
+      C = (r, bon) => { const n = sans(s); for (const x of n.matchAll(new RegExp('(?<![\\w-])(?:' + r + ')(?![\\w-])', 'g'))) if (bon(n.slice(0, x.index), n.slice(x.index + x[0].length), x)) return m = x; return null; };
     if (!s) return null;
-    if (E("(?:enleve|retire|coupe|supprime|sans|plus|pas)(?: de| le| les| la| du)? (?:rappel|sonnerie|cloche)")) { o.rappel = false; oter(m); }
-    else if ((m = /(?<![\w-])(?:mets |ajoute )?(?:(?:un |le )?rappel|rappelle[- ]moi|previens[- ]moi)\s*:?\s+(.+)$/.exec(sans(s)))) { const al = exact(m[1], t.q, now); if (al) { o.al = al; o.rappel = true; oter(m); } }
-    if (E("(?:enleve|retire|supprime|sans|plus|pas)(?: de| la| du)? (?:date|jour)")) { o.q = null; oter(m); }
+    // le rappel
+    if (E("(?:enleve|retire|coupe|supprime|sans|plus|pas)(?: de| le| les| la| du| besoin de)? (?:rappel|sonnerie|cloche)")) { o.rappel = false; oter(m); }
+    else if ((m = /(?<![\w-])(?:mets[- ](?:moi )?|ajoute |avec )?(?:(?:un |le )?rappel|rappelle[- ]moi(?: ca|[- ]le|[- ]la)?|previens[- ]moi)\s*:?\s+(.+)$/.exec(sans(s)))) { const al = exact(m[1], t.q, now); if (al) { o.al = al; o.rappel = true; oter(m); } }
+    // ce qu'on enlève
+    if (E("(?:enleve|retire|supprime|sans|plus|pas)(?: de| la| du)? (?:date|jour)(?: precise?)?")) { o.q = null; oter(m); }
     if (E("(?:n'importe ou|partout|peu importe (?:ou|le lieu)|(?:enleve|retire|sans|pas de) (?:le )?lieu)")) { o.ou = null; oter(m); }
-    if (E("(?:c'est |ce n'est |n'est )?(?:plus|pas) (?:si |tres |vraiment )?(?:important|urgent)e?")) { o.imp = false; oter(m); }
+    if (E("(?:plus|pas) (?:si |tres |vraiment |super |hyper )?(?:important|urgent|presse|prioritaire)e?")) { o.imp = false; oter(m); } else if (E("(?:tres |super |vraiment |hyper |trop |assez )*(?:important|urgent|prioritaire)e?|en (?:toute )?urgence")) { o.imp = true; oter(m); }
     // « repousse d'une semaine » : à partir de sa date, ou d'aujourd'hui
     if (E("(?:(repousse|decale|reporte|recule)|avance)(?:[- ]l[ae])? (?:de |d')(" + nn + ") (jour|semaine|mois)s?")) { const k = nb(m[2]) * (m[1] ? 1 : -1), d = t.q ? de(t.q.j, '12:00') : auj(now); o.q = { ...(t.q || {}), j: iso(m[3] === 'mois' ? bout(d.getFullYear(), d.getMonth() + k, d.getDate()) : plus(d, k * (m[3] === 'semaine' ? 7 : 1))) }; o.r = t.r || null; oter(m); }
-    const u = nn + '|\\d{1,3}', MIN = '(' + u + ') ?(?:min|mn|minutes?)|(une demi[- ]heure|(?:un |deux |trois )?quarts? d\'heure)', HEU = '(' + u + ') ?(?:h|heures?)(?: ?(?:\\d\\d|et demie?|et quart))?|(?:toute )?(?:la|une) (?:journee|matinee|soiree)|(des heures|longtemps)';
-    if (E("(?:" + VERBE + ")?(?:pas (?:tres |bien )?longtemps|deux secondes|rapide|vite fait)")) { o.tps = 1; oter(m); }
-    else if (E("(?:" + VERBE + ")?(?:" + MIN + ")") && !/^ avant/.test(sans(s).slice(m.index + m[0].length)) && !PAS_DUREE.test(sans(s).slice(0, m.index))) { const k = m[1] ? nb(m[1]) : /demi/.test(m[2]) ? 30 : /trois/.test(m[2]) ? 45 : /deux/.test(m[2]) ? 30 : 15; o.tps = k <= 15 ? 1 : k <= 60 ? 2 : 3; oter(m); }
-    else if (E(VERBE + "(?:" + HEU + ")")) { o.tps = m[1] && nb(m[1]) === 1 && !/demi|quart|\d\d$/.test(m[0]) ? 2 : 3; oter(m); }
-    if (E("(?:c'est |assez |tres |plutot )*(?:facile|pas fatigant|tranquille)")) { o.nrj = 1; oter(m); } else if (E("(?:c'est |assez |tres |plutot )*(?:difficile|dur|fatigant|penible)")) { o.nrj = 3; oter(m); }
-    let reste = s;
-    if (s) { const lu = lire('zzz ' + s, now), virgule = lire('zzz, ' + s, now), seul = reponse(s, now), x = [virgule, lu].sort((a, b) => a.mot.length - b.mot.length)[0]; reste = x.mot.replace(/^zzz[\s,]*/, ''); let y = x;
+    // l'énergie, avant la durée : « ça demande une heure », « ça demande beaucoup d'énergie »
+    const nrj = [[2, "energie moyenne|moyenne energie|(?:un peu|moyennement) (?:d'energie|fatigant|dur|difficile|complique)"], [1, "(?:tres )?(?:peu|pas(?: beaucoup| trop| tant| vraiment)?|aucune?|sans)(?: d'| )(?:energie|effort)|energie basse|basse energie|pas (?:tres |trop |si |bien |vraiment )?(?:fatigant|complique|dur|difficile|penible|epuisant)e?|facile|simple|tranquille|easy|sans effort|reposant"], [3, "(?:beaucoup |enormement |plein |pas mal |trop )(?:d'|de l')energie|(?<!d')(?:de l'|haute )energie|energie haute|(?:fatigant|complique|difficile|penible|epuisant|crevant)e?|c'est (?:tres |assez |super |bien )?physique|dur|en (?:pleine )?forme|(?:une |la )?galere|prise de tete"]].find(x => E(x[1]));
+    if (nrj) { E(nrj[1]); o.nrj = nrj[0]; oter(m); }
+    // la durée
+    const u = '(?:' + nn + ')', n0 = sans(s); let k = 0;
+    if (E("pas (?:tres |trop |bien |si |vraiment )?(?:etre )?(?:longtemps|long)|(?:deux|cinq|trente|\\d+) secondes|rapide(?:ment)?|vite(?: fait)?|en vitesse|court")) { k = 5; o.tps = 1; oter(m); }
+    else if (C("(?:entre )?(?:(" + u + ") ?(?:a|et|ou|-) ?)?(" + u + ") ?(?:min|mn|minutes?)", (av, ap) => !/^ avant/.test(ap) && !/(?:(?:^|\s)(?:dans|d'ici|toutes les|tous les|il y a|avant|apres|de)|\dh?)\s*$/.test(av.replace(/(?:moins|plus|besoin|affaire|question) de $/, '')))) { k = nb(m[2]); oter(m); o.min = k; }
+    else if (C("(?:(?:une )?demi[- ]?heure|((?:deux|trois) )?(?:un )?quarts? d'heure)", av => !/(?:^|\s)(?:dans|d'ici|avant|apres|toutes les|tous les|il y a)\s*$/.test(av))) { k = /demi/.test(m[0]) || /deux/.test(m[1] || '') ? 30 : m[1] ? 45 : 15; oter(m); o.min = k; }
+    else if (C("(?:entre )?(?:(" + u + ") ?(?:a|et|ou|-) ?)?(" + u + ") ?(?:h|heures?)(?: ?(\\d\\d)|(?: et)? (demie?|quart))?", (av, ap, x) => !/(?:^|\s)(?:a|vers|dans|d'ici|avant|apres|toutes les|tous les|il y a)\s*$/.test(av) && (adj || PARLE.test(av) || /^(?:(?:une|deux|trois) heure|[1-4] ?h)/.test(x[0])))) { k = nb(m[2]) * 60 + (m[3] ? +m[3] : m[4] ? /demi/.test(m[4]) ? 30 : 15 : 0); oter(m); o.min = k; }
+    else if (PARLE.test(n0) && E("(?:toute? )?(?:la |l'|une )?(?:journee|matinee|soiree|apres[- ]midi)|des heures|longtemps|un moment") || E("long(?:ue)?")) { k = 180; o.tps = 3; oter(m); }
+    else if (E("(?:temps )?moyen")) { o.tps = 2; oter(m); }
+    if (o.min) o.tps = o.min <= 15 ? 1 : o.min <= 60 ? 2 : 3;
+    // le jour, l'heure, le lieu : ce qui reste, lu comme d'habitude
+    let reste = s; o.dit = '';
+    if (s && !sans(s).split(/[\s,]+/).every(petit)) { const lu = lire('zzz ' + s, now), virgule = lire('zzz, ' + s, now), seul = reponse(s, now), x = [virgule, lu].sort((a, b) => a.mot.length - b.mot.length)[0]; reste = x.mot.replace(/^zzz[\s,]*/, ''); let y = x;
       if (seul && !seul.alarme) { y = seul; reste = ''; } else if (/^zzz/.test(x.mot) === false) return null;
-      if (y.r && t.q && y.q && y.q.j === iso(auj(now)) && !y.r.sem && !y.r.rang && !y.r.le) { o.r = { ...y.r, ...(y.r.mois ? { le: +t.q.j.slice(8) } : y.r.ans ? { le: t.q.j.slice(5) } : {}) }; o.q = { ...t.q, ...(y.q.h ? { h: y.q.h } : {}) }; } // « tous les mois » : à partir de sa date
-      else if (y.q) { o.q = y.q; o.r = y.r || null; if (y.heureSeule) o.heureSeule = true; } else if (y.sans || seul && 'q' in seul && !seul.q) o.q = null;
+      if (y.r && t.q && y.q && y.q.j === iso(auj(now)) && !y.r.sem && !y.r.rang && !y.r.le) { o.r = { ...y.r, ...(y.r.mois ? { le: +t.q.j.slice(8) } : y.r.ans ? { le: t.q.j.slice(5) } : {}) }; o.q = { ...t.q, ...(y.q.h ? { h: y.q.h } : {}) }; o.dit = s; } // « tous les mois » : à partir de sa date
+      else if (y.q) { o.q = y.q; o.r = y.r || null; if (y.heureSeule) o.heureSeule = true; o.dit = s; } else if (y.sans || seul && 'q' in seul && !seul.q) o.q = null;
       for (const k of ['ou', 'imp', 'rappel']) if (k in y && !(k in o)) o[k] = y[k]; for (const k of ['tps', 'nrj']) if (y[k] && !o[k]) o[k] = y[k]; }
-    const mots = sans(reste).replace(/([cdjlmsyt])'/g, "$1' ").split(/[\s,;:.!?]+/).filter(Boolean);
-    return Object.keys(o).length && mots.every(x => PETITS.has(x)) ? o : null;
+    if (!sans(reste.replace(/[’`´]/g, "'")).split(/[\s,;:.!?]+/).filter(Boolean).every(petit)) return null; const dit = o.dit; delete o.dit; if (!Object.keys(o).length) return null; Object.defineProperty(o, 'dit', { value: dit }); return o;
+  }
+  const propre_ = s => s.replace(/\s+/g, ' ').replace(/^[\s,;]+|[\s,;]+$/g, '').trim(), petit = x => !x || PETITS.has(x) || x.replace(/([cdjlmnstyq]u?)'/g, "$1' ").split(' ').every(y => !y || PETITS.has(y));
+  // là où un tel bout peut commencer sans virgule : la dictée n'en met pas toujours
+  const DEBUTE = new RegExp("(?<![\\w'-])(?:(?:et|mais|puis|car|parce que|sachant que) )?(?:j'en (?:ai|aurais?)|j'(?:ai|aurais?) (?:juste )?besoin|j'aimerais|je (?:pense|crois|dirais|dois|devrais|vais|veux|voudrais|peux|le|la|les|l'|m'en|ferai|suis)|(?:il )?y(?: |')en a|il (?:me |en )?reste|(?:il )?(?:me |va |nous )?(?:faut|faudra|faudrait)|(?:ca|cela)(?: (?:ne|n'|me|m'|se|va|peut|pourrait|devrait|doit|risque))* ?(?:prend|dure|duree?r|demande|fait|faire|necessite|etre|pas|vite)|ca (?:va|se|sera|serait)|c'est|ce (?:sera|serait)|a faire|compter|prevoir|duree|environ|a peu pres|pas plus d|moins d|a mon avis|l'affaire|je m'en|tres (?:important|urgent)|(?:une? )?(?:petite?|bonne?|grosse?) (?:quart|demi|heure)|en (?:" + nn + ") ?(?:min|mn|minutes?|h|heures?) (?:c'est|ca|max|top|chrono)|(?:(?:pendant|durant) )?(?:" + nn + ") ?(?:min|mn|minutes?)(?![\\w-])|une demi[- ]heure|(?:un|trois) quarts? d'heure|(?:une|deux|trois) heures?(?! (?:du|de l'))|[1-4] ?(?:h|heures?)(?: ?[0-5]\\d)?(?![\\w-])(?! (?:du|a|et|-)))", 'g');
+  const PAS_AVANT = /(?:^|[\s'])(?:que|qu|si|quand|comment|pourquoi|dont|comme|ou|a|de|d|des|du|en|pour|dans|avant|apres|vers|toutes les|tous les|le|la|les|un|une|ce|mes|ma|mon|ses|sa|son)[\s']*$/;
+  const memo = new Map();
+  /** la même phrase, où chaque bout qui parle de la tâche est réduit à ce qu'il dit : « …, j'en ai pour 15 minutes » devient « …, 15 min » */
+  function alleger(phrase, now) {
+    const cle = phrase + '|' + Math.floor(now / 6e4); if (memo.has(cle)) return memo.get(cle); if (memo.size > 300) memo.clear();
+    let s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[ \t\u00a0\u202f]+/g, ' ').trim(); const depart = s, extra = {}; s = s.replace(/([^.\s])\.$/, (x, a) => /(?:^|[\s,])(?:etc|cf|ex|mme|mr?|dr|st|bd|av|n|[a-z])$/i.test(s.slice(0, -1)) ? x : a);
+    const court = o => { const l = []; if (o.quand) l.push(o.quand); if (o.min) l.push(o.min + ' min'); else if (o.tps) l.push(MOT_T[o.tps]); if (o.nrj) l.push('énergie ' + MOT_N[o.nrj]); if (o.ou) l.push({ maison: 'à la maison', travail: 'au travail', dehors: 'dehors' }[o.ou]); if (o.imp) l.push('important'); if (o.imp === false) l.push('pas important'); if (o.al) extra.al = o.al; if (o.rappel === true) extra.rappel = true; if (o.rappel === false) extra.rappel = false; return l.join(', '); };
+    const dits = [], poser = o => ', \u0001' + (dits.push(o) - 1) + '\u0001'; let m;
+    // « j'en ai pour 15 minutes à préparer le cadeau » : la durée d'abord, la chose ensuite
+    m = /^(.+? (?:min|mn|minutes?|heures?|h|quart d'heure|demi[- ]heure|longtemps)) (?:a|de|pour|d'|avant de) ?(?=[a-z-]+(?:er|ir|re|oir)(?![\w-]))/.exec(sans(s));
+    if (m && debute(m[1])) { const o = preciser(s.slice(0, m[1].length), {}, now); if (o && !o.q) s = s.slice(m[0].length) + poser(o); }
+    for (let tour = 0, vu = 1; tour < 12 && vu; tour++) {
+      vu = 0; const n = sans(s), coupes = [...n.matchAll(/(?:[,;\n]+ ?|\.(?=\s|$) ?|\s[-–(]\s?)/g)].map(x => [x.index, x.index + x[0].length]), debuts = [];
+      for (const c of coupes) debuts.push([c[1], c[0], 1]); for (const x of n.matchAll(DEBUTE)) if (x.index && !debuts.some(d => d[0] === x.index) && (!PAS_AVANT.test(n.slice(0, x.index)) || /,\s*$/.test(n.slice(0, x.index)))) debuts.push([x.index, x.index, 0]);
+      debuts.push([0, 0, 2]); debuts.sort((a, b) => (a[2] === 2) - (b[2] === 2) || a[0] - b[0]);
+      for (const [d, couper, sur] of debuts) {
+        const apres = coupes.find(c => c[0] > d), f = apres ? apres[0] : s.length, bout = s.slice(d, f).trim(); if (!bout || bout.includes('\u0001') || sur && bout.split(' ').length < 2 && !/^tranquille$/i.test(bout)) continue;
+        if (!d && !/[a-zà-ÿ]/i.test(s.slice(f).replace(/\u0001\d+\u0001/g, ''))) continue; // toute la phrase : rien d'autre à faire
+        if (sur && s.slice(couper, d).includes(',') && !debute(bout) && !DUREE.test(sans(bout)) && lire('zzz, ' + bout, now).mot === 'zzz') continue; // déjà compris tel quel
+        const o = preciser(bout, {}, now); if (!o) continue; const avant = s.slice(0, couper).replace(/[\s,;.(–-]+$/, ''), suite = s.slice(f).replace(/^[\s,;.)]+/, '');
+        s = sur === 2 ? suite + poser(o) : avant + poser(o) + (suite ? ', ' + suite : ''); vu = 1; break;
+      }
+    }
+    s = nue(s); // puis « il faut que j'appelle… » : appeler
+    // chaque bout devient ce qu'il dit, toujours dans le même ordre
+    s = s.replace(/(?:, \u0001\d+\u0001)+/g, x => { const o = {}; for (const k of x.match(/\d+/g)) { const y = dits[k]; for (const c in y) if (!(c in o)) o[c] = y[c]; if (y.q && !o.quand) o.quand = essentiel(y, now); } const c = court(o); return c ? ', ' + c : ''; });
+    const r = { s: s === depart ? phrase : s, extra }; memo.set(cle, r); return r;
+  }
+  const debute = x => { DEBUTE.lastIndex = 0; const m = DEBUTE.exec(sans(x)); DEBUTE.lastIndex = 0; return !!m && m.index === 0; };
+  // « il faut que j'appelle maman », « je dois acheter du pain », « n'oublie pas de sortir le chien » : la chose à faire, sans ce qui la porte
+  const PORTE = "(?:(?:alors|bon|euh|heu|ah|oui|donc|du coup|et),? )*(?:(?:il |y )?(?:me |m')?(?:faut|faudrait|faudra|va falloir)|je (?:dois|devrais|vais(?: devoir)?|veux|voudrais|peux)|j'aimerais|j'ai (?:juste |vraiment )?(?:besoin (?:de|d')|a)|(?:il ne faut pas |il faut pas |faut pas |ne pas |pas )?(?:n'oublie(?:r|z)? pas|oublier|oublie pas) (?:de|d')|(?:il faut )?penser? (?:a|bien a))(?: absolument| vraiment| aussi| juste| bien| encore| surtout| vite| quand meme| d'abord)*";
+  const PRON = "(?:(?:me|m'|te|se|s'|le|la|les|l'|lui|leur|y|en|nous) ?)*", INF = PRON + "(?!(?:hier|cher|mer|fer|hiver|diner|dejeuner|soir|noir|gouter)(?![\\w-]))[a-z-]+(?:er|ir|re|oir)(?![\\w'-])";
+  const FINS = [['fasse', 'faire'], ['aille', 'aller', 1], ['aie', 'avoir', 1], ['sois', 'être', 1], ['sache', 'savoir', 1], ['puisse', 'pouvoir', 1], ['revoie', 'revoir'], ['prévoie', 'prévoir'], ['voie', 'voir', 1], ['envoie', 'envoyer'], ['prenne', 'prendre'], ['vienne', 'venir'], ['tienne', 'tenir'], ['mette', 'mettre'], ['batte', 'battre'], ['dise', 'dire', 1], ['redise', 'redire', 1], ['élise', 'élire', 1], ['lise', 'lire', 1], ['relise', 'relire', 1], ['crive', 'crire'], ['duise', 'duire'], ['truise', 'truire'], ['cuise', 'cuire'], ['boive', 'boire', 1], ['çoive', 'cevoir'], ['parte', 'partir', 1], ['reparte', 'repartir', 1], ['sorte', 'sortir'], ['dorme', 'dormir'], ['serve', 'servir', 1], ['resserve', 'resservir', 1], ['sente', 'sentir', 1], ['mente', 'mentir', 1], ['ouvre', 'ouvrir'], ['couvre', 'couvrir'], ['offre', 'offrir', 1], ['coure', 'courir'], ['suive', 'suivre'], ['vive', 'vivre', 1], ['peigne', 'peindre'], ['teigne', 'teindre'], ['joigne', 'joindre'], ['cueille', 'cueillir'], ['connaisse', 'connaître'], ['couse', 'coudre', 1], ['tonde', 'tondre', 1], ['réponde', 'répondre', 1], ['ende', 'endre'], ['perde', 'perdre'], ['appelle', 'appeler'], ['jette', 'jeter'], ['glisse', 'glisser', 1], ['visse', 'visser', 1], ['dévisse', 'dévisser', 1], ['isse', 'ir'], ['oie', 'oyer'], ['uie', 'uyer'], ['aie', 'ayer'], ['achète', 'acheter'], ['lève', 'lever'], ['mène', 'mener'], ['pèse', 'peser'], ['gèle', 'geler']];
+  const infinitif = v => { const f = FINS.find(([a, , seul]) => seul ? v === a : v.endsWith(a)); if (f) return v.slice(0, v.length - f[0].length) + f[1]; const m = /^(.*)è([^aeiouy]{1,2})e$/.exec(v); return m ? m[1] + 'é' + m[2] + 'er' : /[^e]e$/.test(v) ? v + 'r' : null; };
+  const DEBUTS_ = '(^|[,;\\n] ?|\\. | (?:et|puis|et puis|et aussi|et ensuite) )', AVEC_INF = new RegExp(DEBUTS_ + PORTE + ' ?(?=' + INF + ')', 'g'), AVEC_QUE = new RegExp(DEBUTS_ + '(' + PORTE + " (?:que|qu') ?|que |qu')(?:je |j'|on )(" + PRON + ')([a-z-]+)(?![\\w-])', 'g');
+  function nue(s) {
+    let n = sans(s), k = 0, r = '', m, porte = false; AVEC_QUE.lastIndex = 0;
+    while ((m = AVEC_QUE.exec(n))) { const nu = /^qu/.test(m[2]); if (nu && !porte) continue; const fin = m.index + m[0].length, v = infinitif(s.slice(fin - m[4].length, fin).toLowerCase()); if (!v) continue; if (m.index && !porte) continue; porte = true; const a = m.index + m[1].length; r += s.slice(k, a) + s.slice(fin - m[4].length - m[3].length, fin - m[4].length) + v; k = fin; }
+    s = r + s.slice(k); if (!porte && (m = /^(?:(?:il )?(?:me |nous |m')?(?:faut|faudrait|faudra|manque)|j'ai besoin|on a besoin)(?: aussi| juste| encore)? (?=(?:du|de la|de l'|des|d'|une?|\d+|deux|trois|quatre|cinq|six) ?)(?!.{1,30}(?:heure|min|quart|journee|matinee))/.exec(sans(s)))) { s = s.slice(m[0].length).replace(/^d'(?=une? )/, ''); }
+    n = sans(s); k = 0; r = ''; AVEC_INF.lastIndex = 0;
+    while ((m = AVEC_INF.exec(n))) { if (m.index && !porte) continue; porte = true; r += s.slice(k, m.index + m[1].length); k = m.index + m[0].length; }
+    return (r + s.slice(k)).replace(/(^|\s)([mtsl])'([bcdfgjklmnpqrstvwxz])/g, (x, a, b, c) => a + { m: 'me ', t: 'te ', s: 'se ', l: 'le ' }[b] + c);
+  }
+  // dans « il faut que je le fasse mardi à 15 h », les seuls mots qui disent le moment
+  function essentiel(o, now) {
+    const mots = o.dit.split(' '), but = JSON.stringify([o.q, o.r]); let mieux = o.dit;
+    for (let l = 1; l < mots.length; l++) for (let i = 0; i + l <= mots.length; i++) { const x = mots.slice(i, i + l).join(' ').replace(/^[,\s]+|[,\s]+$/g, ''), y = x && lire('zzz, ' + x, now); if (y && y.q && y.mot === 'zzz' && JSON.stringify([y.q, y.r || null]) === but) return x; }
+    return mieux;
   }
   // un jour choisi dans le calendrier : l'heure dite reste, le reste est oublié
   function auJour(j, q) {
@@ -430,5 +502,5 @@ const Quand = (() => {
     return new Date(t.fixe);
   }
   const direRappel = (d, now) => { const x = dire({ j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }, now); return 'rappel ' + (/^\d+ h|^mi/.test(x) ? 'à ' : '') + x; };
-  return { regler, exact, decaler, preciser, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
+  return { regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
 })();

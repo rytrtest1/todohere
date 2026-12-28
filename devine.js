@@ -537,7 +537,8 @@ dire : 1? - 1
 faire carton cartons : 3 m 3
 faire SPORT : 2 - 3
 faire velo footing jogging natation escalade foot football tennis : 2 d 3
-faire balade promenade rando randonnee marche : 2 d 2
+faire balade promenade marche : 2 d 2
+faire rando randonnee : 3 d 3
 faire devoir devoirs : 2 m 2
 faire virement cheque : 1 - 1
 faire sieste : 2 m 1

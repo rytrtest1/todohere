@@ -36,6 +36,16 @@ const Devine = (() => {
 
   // les verbes, seuls : ce qu'ils disent sans regarder la suite
   const VERBES = `
+regarder renouveler enregistrer composer classer : 2? - 1
+aider dessiner depanner decorer rediger : 2? - 2
+planter demonter recolter : 2 m 2
+ramasser : 2? - 2
+epiler : 1 m 1
+becher elaguer : 3 m 3
+tailler traduire coder modeliser developper bachoter potasser : 3? - 3
+configurer parametrer : 2 - 2
+echanger accrocher suspendre : 1? - 1
+percer : 1 m 2
 rincer egoutter saler beurrer assaisonner congeler : 1 m 1
 vitrifier crepir maconner terrasser defricher bitumer : 3 m 3
 biner arracher : 2 m 3
@@ -260,6 +270,88 @@ decongeler : 1 m 1
 
   // un verbe et ce à quoi il s'applique : c'est là qu'on en sait le plus
   const COUPLES = `
+regarder film match concert finale spectacle : 3 - 1
+preparer demo : 3 - 3
+vider gouttiere gouttieres : 3 m 3
+repondre offre : 2 - 2
+donner canape meuble : 2 - 2
+nettoyer evier micro plan lavabo : 1 m 1
+lancer machine lavevaisselle lavelinge : 1 m 1
+ranger vaisselle courses course : 1 m 1
+faire ongle ongles salade capture sauvegarde virement cheque : 1 - 1
+monter courrier : 1 - 1
+vendre table meuble : 1 - 1
+actualiser appli application logiciel telephone : 1 - 1
+repasser chemise pantalon robe : 1 m 1
+recoudre bouton : 1 m 1
+preparer affaire affaires cartable : 1 m 1
+coucher enfant enfants petit petits : 1 m 1
+faire puzzle coloriage : 2 m 1
+prendre bain : 2 m 1
+faire boutique boutiques : 2 d 1
+remplir frigo placard : 2 - 1
+faire point : 2 - 1
+repondre mails : 2 - 1
+faire photo photos : 2 - 1
+coiffer enfant fille : 2 m 1
+faire presentation cv : 2 - 2
+corriger copie copies : 2 - 2
+changer assurance mutuelle : 2 - 2
+accrocher cadre cadres miroir tableau : 2 m 2
+changer robinet joint serrure roue pneu pneus batterie : 2 - 2
+remplacer joint serrure robinet : 2 m 2
+balayer cour terrasse : 2 m 2
+faire yoga pilates gym : 2 - 2
+jouer foot football tennis basket : 2 d 3
+rentrer bois : 2 m 3
+porter meuble meubles carton cartons : 2 - 3
+gratter peinture : 2 - 3
+passer voir : 2? d 1
+jouer jeu societe : 2 m 1
+preparer noel : 3 - 2
+coudre robe rideau rideaux costume : 3 m 2
+faire menage jardinage : 3 m 3
+poser tapisserie parquet carrelage : 3 m 3
+reparer VEHICULE : 3 - 3
+refaire PIECE salle peinture : 3 m 3
+ecrire discours : 3 - 3
+regarder documentaire serie episode emission replay : 2 - 1
+regarder meteo recette horaire prix notice video mail message courrier compte resultat : 1 - 1
+renouveler abonnement ordonnance ventoline traitement : 1 - 1
+sauvegarder disque ordinateur telephone photo : 2 - 1
+rendre VEHICULE : 2 d 1
+ecrire carte mot post message mail : 1 - 1
+ecrire motivation discours : 2 - 3
+rediger motivation discours cv : 2 - 3
+monter meuble armoire commode bibliotheque lit cuisine penderie placard buffet canape berceau : 3 m 3
+monter etagere table chaise : 2 m 2
+visiter musee chateau exposition expo zoo ville : 3 d 1
+relire LONG : 3 - 3
+reviser partiel examen concours bac brevet oral : 3 - 3
+finir LONG : 3 - 3
+finir expose rapport presentation dossier maquette site plan : 3 - 3
+preparer presentation expose soutenance examen concours partiel oral : 3 - 3
+trier photo photos : 3 - 1
+nettoyer gouttiere gouttieres toit : 3 m 3
+reparer cloture portail toit moteur : 3 - 3
+repondre appel : 3 - 3
+actualiser site portfolio : 3 - 2
+couper cheveux cheveu : 2 m 1
+couper haie arbre branche bois : 3 m 3
+faire etirement etirements signer : 1 - 1
+faire sieste : 2 m 1
+ramasser feuilles feuille : 2 m 3
+coudre bouton : 1 m 1
+tailler barbe moustache ongle crayon : 1 m 1
+tailler rosier rosiers : 2 m 2
+aider devoirs devoir lecon : 2 m 2
+relire memoire these : 3 - 3
+trouver cadeau : 2 d 1
+chercher cadeau : 2 d 1
+laver vaisselle main mains cheveux dent dents : 1 m 1
+acheter billet billets place places ticket abonnement : 1 - 1
+acheter VEHICULE maison appartement : - - -
+enregistrer podcast chanson : 2 - 2
 ecrire LONG : 3 - 3
 ecrire MOYEN : 2? - 2
 rediger MOYEN : - - -
@@ -686,6 +778,11 @@ porter lettre courrier colis : 1 d 1
 
   // les choses, seules (« dentiste mardi », « loyer », « lessive ») ou après « faire »
   const CHOSES = `
+vidange : 2 - 2
+call : 1 - 1
+bilan : 3 - 3
+croises sudoku : 2 - 1
+timbre lait doliprane couche pile ampoule fromage beurre oeuf legume fruit shampoing dentifrice terreau essence farine sucre huile cafe riz cadeau : 2? - 1
 appel : - - 1
 interview : 2 - 2
 conseil : 2 - -
@@ -847,6 +944,9 @@ croquettes : - - 1
   const METIER = / (?:bar|cabinet|atelier|entrepot|refectoire|magasin|boutique|hall|accueil|local|pause|labo|gymnase|club|friteuse|brancard|classe|mme|mr|dr|monsieur|patient|patiente|client|cliente|eleves?|residents?|chantier|bureau|vitrine|caisse|stock) /;
   // chaque indice parle avec sa force ; au-dessous du seuil, on se tait
   const SEUIL = { tps: .45, ou: .7, nrj: .45 }; // se tromper de lieu cache une tâche ; ne pas connaître sa durée la cache aussi, alors là on ose plus
+  const TOURNURES = [[/ a fond /, 3, 3], [/^ (?:faire tourner|faire rechauffer|faire chauffer|faire secher|mettre de cote|essorer|faire griller du pain|faire decongeler) /, 1, 1], [/^ (?:prendre des nouvelles|relever (?:le|la|les|mon|ma|l' ?)|demarrer|prier) /, 1, 1], [/^ faire (?:\S+ )?pompes /, 1, 1],
+    [/^ faire (?:un|le) (?:petit )?tour /, 2, 1], [/^ (?:discuter|parler longuement|dejeuner|diner|boire un (?:cafe|verre|coup)|prendre un (?:cafe|verre)) (?:avec|chez) /, 2, 1], [/^ souscrire /, 2, 2], [/^ mettre (?:les|la|des) (?:decorations?|guirlandes?) /, 2, 2], [/^ (?:manger|passer la (?:journee|soiree|matinee)) chez /, 3, 1],
+    [/^ (?:aller voir|aller chez|rendre visite a|passer voir) (?:mon|ma|mes|papa|papi|papy|maman|mamie|mami|tata|tonton) /, 3, 1], [/^ (?:faire un )?(?:piquenique|shooting) /, 3, 1], [/^ bricoler /, 3, 2], [/^ (?:jardiner|emmenager|demenager|fendre|coller (?:le |du |les |la )?tapisserie) /, 3, 3]];
   function indices(s) {
     const { v, O, va, T, tete, perdu } = VAGUE.test(s) ? { v: null, O: [], T: [], tete: null } : analyser(s), I = { tps: [], ou: [], nrj: [] }, dire = (r, f, d) => { if (r) for (const k in I) if (r[k]) I[k].push([r[k][0], f * r[k][1], d]); };
     if (v) {
@@ -860,6 +960,9 @@ croquettes : - - 1
     if (!(v && PARLE.has(v))) { if (BOUT.test(s) && (!v || /^(?:aller|venir|deposer|recuperer|chercher|acheter|racheter|retirer|prendre|visiter|manger|dejeuner|voir|rendre|rapporter|ramener|echanger|essayer|choisir|accompagner|emmener|amener|conduire|jeter|porter|donner|voter|retrouver|rejoindre|boire|sortir|retourner|promener|lire|reviser)$/.test(v) || v === 'passer' && /^ passer (?:chez|au|a|aux) /.test(s)) && !/ est (?:a|au) | rdv | billets? | devis |^ (?:ranger|nettoyer|vider|rentrer|sortir) /.test(s)) I.ou = [['dehors', .92, 'endroit']]; if (ALLER.test(s) || (!v || /^(?:aller|venir|deposer|recuperer|chercher|rendre|rapporter|amener|emmener|accompagner)$/.test(v)) && / chez (?:le|la) /.test(s) && !/ rdv /.test(s)) I.ou.push(['dehors', .85, 'chez']); }
     // « rappeler le plombier et voir pour le devis » : deux choses à faire, on prend la plus longue, ou rien si on ne connaît pas la seconde
     const deux = s.split(/ (?:et|puis) (?=\S+(?:er|ir|re) )/); if (v && deux.length > 1) { const J = deux.map(x => indices(' ' + x.trim() + ' ').I); for (const k of ['tps', 'nrj']) { const w = J.map(j => j[k].reduce((b, z) => !b || z[1] > b[1] ? z : b, null)); I[k] = w.every(Boolean) ? [w.reduce((b, z) => z[0] > b[0] ? z : b)] : []; } }
+    // des tournures que verbe et chose ne disent pas
+    for (const [x, t, e] of TOURNURES) if (x.test(s)) { I.tps = [[t, .9, 'tournure']]; I.nrj = [[e, .9, 'tournure']]; break; }
+    if (/^ aider /.test(s) && !I.tps.length) { I.tps = [[2, .6, 'aider']]; if (!I.nrj.length) I.nrj = [[2, .6, 'aider']]; } if (/^ faire signer /.test(s)) { I.tps = [[1, .9, 'signer']]; I.nrj = [[1, .9, 'signer']]; }
     if (/ grand (?:menage|nettoyage|rangement|tri) /.test(s)) { const p = O.some(o => FAM[o]?.includes('PIECE')); I.tps = [[p ? 2 : 3, .9, 'grand']]; I.nrj = [[3, .9, 'grand']]; I.ou = [['maison', .9, 'grand']]; }
     return { I, v, O };
   }
@@ -886,8 +989,15 @@ croquettes : - - 1
     for (const k of ks) { e[k] = t[k] || 0; if (k === 'tps') { if (t.tps && t.min) e.min = t.min; else delete e.min; } }
     const l = Object.keys(savoir); if (l.length > 600) l.sort((a, b) => savoir[a].le - savoir[b].le).slice(0, 100).forEach(k => { delete savoir[k]; });
   }
+  // Le cadre : est-ce que deux personnes qui lisent la tâche diraient la même chose ? Sinon, on se tait sur la durée et l'énergie.
+  // Un rendez-vous a son heure ; une envie, une habitude, un projet sans taille n'ont pas de durée ; faire faire par quelqu'un dépend de lui.
+  const ENVIE = new RegExp('^ (?:(?:il faut |je dois |je veux |je voudrais |essayer d(?:e |\' ?))?(?:etre|devenir|arreter|eviter|perdre (?:du|\\d+|un|deux|trois|quatre|cinq|dix)|gagner|dormir|partir|voyager|vivre|commencer|reflechir|lancer|idee|changer de (?:' +
+    'banque|voiture|boulot|travail|metier|vie|logement|appart\\S*|telephone|operateur|medecin|fournisseur)|(?:trouver|chercher) (?:un |une |du |des |mon )?(?:nouve\\S+ |autre |petit )?(?:appart\\S*|logement|maison|boulot|travail|taf|emploi|job|stage|alternance|apprentissage|nounou|colocs?|colocation|copine|copain|mec|terrain|local)|apprendre (?:l\' ?|le |la |a |les )?(?:langue|italien|espagnol|anglais|allemand|arabe|chinois|japonais|portugais|russe|piano|guitare|basse|violon|batterie|chant|code|coder|conduire|nager|cuisiner|dessin|dessiner|danser|jouer|parler)|' +
+    'creer|monter (?:ma |une |mon )(?:boite|entreprise|asso\\S*|societe)|organiser(?! (?:la |une |le |un )?(?:reunion|rdv|appel))|faire (?:reparer|reviser|garder|controler|vacciner|verifier|refaire|changer|installer|livrer)|\\S+(?:er|ir|re) (?:moins|plus|mieux)))(?= |$)'), UN_JOUR = / un jour $/;
+  const SOIN_SEUL = new RegExp('^ (?:rdv|(?:le |la |l\' ?|chez (?:le |la |l\' ?)?)?(?:' + FAMILLES.SOIN.replace(/ (?:laboratoire|labo|visite|analyse|hopital|clinique|controleur|sage|scanner|echo|radio)(?= |$)/g, '').split(' ').join('|') + '|vaccins?|anniv|anniversaire|train|tgv|avion|vol|mariage|bapteme|brocante|kermesse|concert|spectacle|partiel|td|tp))(?= |$)');
+  const flou = t => { const s = plat(t.mot || ''); return ENVIE.test(s) || UN_JOUR.test(s) || SOIN_SEUL.test(s) || typeof Quand !== 'undefined' && !!Quand.evenement && !!t.q && Quand.evenement(t); };
   function supposer(t, savoir) {
-    const o = deviner(t), non = t.non || {}; parDedans(t, o); if (!savoir || !t.mot) return o; const a = appris(savoir, t.mot);
+    const o = deviner(t), non = t.non || {}; if (flou(t)) { delete o.tps; delete o.nrj; } else parDedans(t, o); if (!savoir || !t.mot) return o; const a = appris(savoir, t.mot);
     for (const k of ['tps', 'nrj', 'ou', 'imp']) if (k in a && !t[k] && !non[k]) { if (a[k]) { o[k] = a[k]; if (k === 'tps' && a.min) o.min = a.min; } else delete o[k]; }
     return o;
   }

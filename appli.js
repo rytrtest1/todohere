@@ -98,7 +98,7 @@
     tp.type = nr.type = 'button'; tp.className = nr.className = 'cloche';
     po.type = 'button'; po.className = 'jeter'; po.innerHTML = POUBELLE; po.setAttribute('aria-label', 'supprimer'); po.onclick = e => { e.stopPropagation(); supprimer(t); };
     // en triant : pourquoi elle est là, ou pourquoi elle est cachée. Blanc si c'est dit, gris si c'est supposé
-    const signesTri = (t, g) => { const x = !cherche && trop(t); return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], x === 'temps?' && ['durée ?', 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj'], x === 'energie?' && ['énergie ?', 'nrj']].filter(Boolean); };
+    const signesTri = (t, g) => { return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj']].filter(Boolean); };
     li.append(b, d, sg, ev, po); li.dataset.le = t.le;
     const la = () => ouverte && ouverte.t === t;
     const date = () => {
@@ -572,7 +572,7 @@
   }
   // cachées par le filtre : on touche la ligne, elles se déplient juste dessous, en gris ; on retouche, elles se replient. La croix enlève le filtre.
   // celles dont on ne sait pas la durée ou l'énergie viennent en premier : un toucher suffit pour le dire
-  let depli = false, replie = false, repli_; const filtrees = () => vues_().filter(t => !t.fait && trop(t)), rangCache = l => l.map((t, i) => [/\?$/.test(trop(t)) ? 0 : 1, i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
+  let depli = false, replie = false, repli_; const filtrees = () => vues_().filter(t => !t.fait && trop(t)), rangCache = l => l.map((t, i) => [/\?$/.test(trop(t)) ? 1 : 0, i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   // noter pendant qu'on trie : le tri reste. Si la tâche n'y correspond pas, les cachées s'ouvrent, on la voit s'y ranger, puis elles se referment.
   function placer(t, calme_) {
     clearTimeout(repli_); if (dates || cherche || depli || !trop(t)) return montrer(calme_ ? undefined : t);

@@ -697,16 +697,19 @@
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition, invite = () => { if (/iP(hone|ad|od)|Android/.test(navigator.userAgent)) mot.placeholder = 'touche le micro du clavier'; mot.focus(); setTimeout(() => { mot.placeholder = nomVu; }, 5000); };
   // l'appli Claude et d'autres applis montrent des pages sans micro : on le reconnaît à l'absence de « Version/ ». Posée sur l'écran d'accueil, l'appli tente sa chance : selon l'iPhone, ça marche ou non, et on retient la réponse pour cette version-là.
   const PHONE = /iP(hone|ad|od)/.test(navigator.userAgent), IOS = (/OS (\d+_\d+)/.exec(navigator.userAgent) || [])[1] || '1', posee = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches, ailleurs = !Reco || PHONE && !/Version\//.test(navigator.userAgent) && !navigator.standalone;
-  let muet = ailleurs || PHONE && S.sourd === IOS, nomVu = 'écris ou parle', bloque = false;
+  // Sur l'écran d'accueil d'un iPhone, le système oublie l'autorisation dès que l'appli se ferme, et la redemande. Là, c'est donc le micro du clavier, qui ne demande rien, sauf si la personne choisit l'autre dans les paramètres.
+  const auClavier = PHONE && !!navigator.standalone && !!Reco; if (auClavier) delete S.sourd;
+  let muet = ailleurs || PHONE && S.sourd === IOS || auClavier && S.voix !== 'appli', nomVu = 'écris ou parle', bloque = false;
   try { navigator.permissions.query({ name: 'microphone' }).then(p => { const v = () => { bloque = p.state === 'denied'; if (p.state === 'granted' && S.micro === 'non') S.micro = 'oui'; if (!$('mesure').hidden) reglages(); }; v(); p.onchange = v; }, () => {}); } catch (e) {}
-  const etatVoix = () => ailleurs || PHONE && S.sourd === IOS ? 'pas ici' : S.micro === 'oui' && !bloque ? 'oui' : S.micro === 'non' || bloque ? 'refusé' : 'non';
+  const etatVoix = () => auClavier ? S.voix === 'appli' ? 'de l’appli' : 'du clavier' : ailleurs || PHONE && S.sourd === IOS ? 'pas ici' : S.micro === 'oui' && !bloque ? 'oui' : S.micro === 'non' || bloque ? 'refusé' : 'non';
   // où le redonner, quand le téléphone ne pose plus la question
   const COMMENT = () => PHONE ? posee ? ['ferme l’appli et rouvre-la', 'le téléphone te redemandera'] : ['à gauche de l’adresse : réglages du site', 'puis micro : autoriser'] : /Android/.test(navigator.userAgent) ? posee ? ['maintiens l’icône de l’appli : infos', 'puis autorisations : micro'] : ['touche le signe à gauche de l’adresse', 'puis autorisations : micro'] : ['clique à gauche de l’adresse', 'puis micro : autoriser'];
   const accepte = () => { if (S.micro !== 'oui' || S.sourd) { S.micro = 'oui'; delete S.sourd; garder(); } bloque = false; };
-  const sansVoix = () => { muet = true; if (PHONE) { S.sourd = IOS; garder(); } };
+  const sansVoix = () => { muet = true; if (auClavier) { delete S.voix; garder(); } else if (PHONE) { S.sourd = IOS; garder(); } };
   /** Une écoute. Le téléphone demande l'autorisation la première fois, et la redemande tant qu'il le permet. fin(r) : 'fini', 'refusé' (la personne vient de dire non), 'bloqué' (il n'a rien demandé), 'sourd' (pas de voix ici), 'lent' (rien n'est venu), 'laissé' (on a retouché le micro tout de suite). */
+  let gardee_ = null;
   function ecouter(regler, debut, fin) {
-    let r, parti = false, clos = false, mal = ''; const t0 = Date.now(); try { r = new Reco(); } catch (_) { fin('sourd'); return null; }
+    let r, parti = false, clos = false, mal = ''; const t0 = Date.now(); try { r = PHONE && gardee_ || new Reco(); } catch (_) { fin('sourd'); return null; } if (PHONE) { gardee_ = r; r.voulu = false; r.onresult = r.onspeechstart = null; } // une écoute neuve ferait reposer la question à l'iPhone : on garde la même
     r.lang = 'fr-FR'; r.interimResults = true; r.continuous = !/Android/.test(navigator.userAgent); if (regler) regler(r);
     const va = () => { if (!parti && !clos) { parti = true; accepte(); debut(r); } }, finir = x => { if (clos) return; clos = true; clearTimeout(patience); fin(x); };
     r.onstart = () => { if (!PHONE) va(); else setTimeout(() => { if (!mal) va(); }, 250); }; r.onaudiostart = va; // sur iPhone, il peut dire « parti » juste avant de refuser
@@ -734,7 +737,9 @@
   };
   // dans les paramètres : demander, ou redemander, sans rien noter
   function essayerVoix() {
-    const dire_ = x => { aide_ = x; reglages(); }, sans = () => dire_('ici, l’appli ne peut pas écouter elle-même.' + (PHONE && posee ? ' activer siri et la dictée, dans les réglages de l’iphone, peut suffire.' : '') + ' le micro du clavier marche, lui.'); if (ailleurs) return sans(); if (etatVoix() === 'oui') return dire_('le micro est autorisé. pour le retirer : ' + COMMENT().join(', ').replace('autoriser', 'refuser').replace(/^ferme.*/, 'dans les réglages du téléphone') + '.');
+    const dire_ = x => { aide_ = x; reglages(); }, sans = () => dire_('ici, l’appli ne peut pas écouter elle-même.' + ' le micro du clavier marche, lui.'); if (ailleurs) return sans();
+    if (auClavier) { if (S.voix === 'appli') delete S.voix; else S.voix = 'appli'; muet = S.voix !== 'appli'; garder(); return dire_(muet ? 'le micro de la bulle ouvre le clavier, et tu touches le micro du clavier. l’iphone ne demande jamais rien.' : 'l’appli écoute elle-même, mais l’iphone redemande l’autorisation à chaque ouverture : il ne la retient pas pour une appli de l’écran d’accueil.'); }
+    if (etatVoix() === 'oui') return dire_('le micro est autorisé. pour le retirer : ' + COMMENT().join(', ').replace('autoriser', 'refuser').replace(/^ferme.*/, 'dans les réglages du téléphone') + '.');
     muet = false; delete S.sourd; $('voix').lastChild.textContent = '…'; ecouter(null, r => { r.assez(); }, quoi => { if (quoi === 'sourd' || quoi === 'lent') { quoi === 'sourd' ? sansVoix() : muet = true; sans(); } else dire_(quoi === 'fini' ? '' : quoi === 'refusé' ? 'refusé. touche encore pour redemander.' : 'le téléphone ne pose plus la question. ' + COMMENT().join(', ') + '.'); });
   }
   $('voix').onclick = essayerVoix;

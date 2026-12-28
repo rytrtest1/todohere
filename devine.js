@@ -51,7 +51,7 @@ resumer synthetiser : 2 - 2
 concevoir : - - 3
 debugger deboguer : - - -
 deployer : - - 2
-tester : - - 2
+tester : 2? - 2
 chronometrer : 1 - 1
 zapper : - - -
 parrainer : 1 - 1
@@ -131,18 +131,18 @@ prendre : - - 1?
 discuter : - - 1
 manger boire gouter : - - 1
 poncer : 3 m 3
-reparer : - - 2
+reparer : 2? - 2
 depanner : - - 2
-poser : - - -
+poser : 2? - -
 placer : 1 - 1
 purger : 1 m 1
 planter : - m 2
 commander : 1? - 1
-trier : - m? 2
-apprendre : - - 2
-planifier : - - 2
+trier : 2? m? 2
+apprendre : 2? - 2
+planifier : 2? - 2
 demonter : - m 2
-coudre : - - 1
+coudre : 2? - 1
 tricoter : 3 - 1
 crocheter : 3 - 1
 broder : 3 - 1
@@ -153,11 +153,11 @@ lire : 2 - 1
 repasser : 2? m? 1?
 renouveler : 1? - 1
 declarer : 1? - 1
-regarder : - - 1?
+regarder : 1? - 1?
 developper : - - -
 gonfler : 1? - 1
 coucher : - - 1
-actualiser : - - -
+actualiser : 2? - -
 facturer : 2 - 2
 comparer : 2 - 2
 retoucher : 3 - 2
@@ -177,26 +177,26 @@ livrer : - d 2
 recevoir : - - 1
 ficher : 2 - 2
 repeter : 2 - 2
-rapporter : - d 1
+rapporter : 2? d 1
 echanger : - - 1
-emmener : - d 1
-organiser : - - 2
-preparer : - - 2?
-former : - - 2
-ecouter : - - 1
+emmener : 2? d 1
+organiser : 2? - 2
+preparer : 2? - 2?
+former : 3? - 2
+ecouter : 2? - 1
 restituer : 1? - 1
-acheter : - - 1
-racheter : - - 1
+acheter : 2? - 1
+racheter : 2? - 1
 graisser : 1 - 1
 huiler : 1 - 1
 laisser : 1? - 1
 changer : 1? - 1
-fixer : - m? 2
+fixer : 1? m? 2
 mettre : 1? - 1?
 remettre : 1? - 1
 emballer : - - -
 deballer : - m -
-peindre : - - -
+peindre : 3? - -
 repeindre : 3 m 3
 accrocher : - m -
 percer : - m -
@@ -212,29 +212,29 @@ recolter : - m -
 epiler : - m 1
 ramasser : - - -
 surveiller : - - 1?
-laver : - m? -
-recuperer : - d? 1
-accompagner : - d 1
-jouer : - - 1?
+laver : 2? m? -
+recuperer : 2? d? 1
+accompagner : 2? d 1
+jouer : 2? - 1?
 demenager : 3 - 3
-corriger : - - -
-monter : - - 2?
+corriger : 2? - -
+monter : 2? - 2?
 dire : 1 - 1
 gratter : 1 - 1
 resserrer : 1 m 1
 cotiser : 1 - 1
 allumer : 1 - 1
 redemarrer : 1 - 1
-choisir : - - 1
-essayer : - - 1
+choisir : 1? - 1
+essayer : 1? - 1
 attendre : - - 1
 couvrir : - - 1
 obtenir : - - -
 louer : 1? - 1
-remplacer : - - -
-nettoyer : - m? -
-ecrire : - - -
-garder : - - -
+remplacer : 2? - -
+nettoyer : 2? m? -
+ecrire : 1? - -
+garder : 2? - -
 mixer : - - -
 regler : 1? - 1?
 configurer : - - 2
@@ -248,11 +248,11 @@ jeter : 1 - 1
 traire : 1 - 1
 suivre : - - 1
 rassembler : - - -
-parler : - - -
-tailler : - m -
-reviser : - - 3?
-visiter : - d -
-retrouver : - - 1
+parler : 1? - -
+tailler : 2? m -
+reviser : 2? - 3?
+visiter : 2? d -
+retrouver : 1? - 1
 rejoindre : - d 1
 desherber : 2 m -
 decongeler : 1 m 1
@@ -304,6 +304,9 @@ enregistrer podcast voix : 3 - 3
 enregistrer video message : 1 - 1
 refaire site : 3 - 3
 refaire pansement : 1 - 1
+refaire cafe the : 1 - 1
+poser conge conges vendredi lundi mardi mercredi jeudi semaine jour jours rtt : 1 - 1
+regarder expo exposition : 2 d 1
 prendre parapluie cle cles badge chargeur : 1 - 1
 louer voiture velo : 1 - 1
 rentrer valise valises : 1 m 1
@@ -787,6 +790,11 @@ croquettes : - - 1
   lire(COUPLES, ([v, ...o], r) => { if (!o.length) V.set(v, r); for (const m of o) { const k = v + ' ' + (/^[A-Z]+$/.test(m) ? m : seul(m)); if (!C.has(k)) C.set(k, r); } });
   lire(CHOSES, (g, r) => { for (const m of g) { const k = /^[A-Z]+$/.test(m) ? m : seul(m); if (!N.has(k)) N.set(k, r); } });
   const VERBE = new Set([...V.keys(), ...[...C.keys()].map(k => k.split(' ')[0])]);
+  // la durée la plus probable d'un verbe dont on ne sait rien d'autre
+  const PROBABLE = { 1: 'donner sortir vider remplir descendre montrer expliquer noter scanner verser porter ramener remettre declarer signer jeter poster brancher prevenir', 2: 'trouver finir passer chercher deposer refaire manger ranger apporter terminer prevoir aider cuisiner aller amener rapporter decorer mesurer emballer' };
+  for (const k in PROBABLE) for (const m of PROBABLE[k].split(' ')) if (VERBE.has(m)) { const r = V.get(m); if (!r || !r.tps) V.set(m, { ...(r || { ou: null, nrj: null }), tps: [+k, .55] }); }
+  const EFFORT = { 1: 'donner sortir vider remplir descendre montrer expliquer noter ecrire passer chercher trouver manger jouer apporter aller amener deposer ramener porter prevoir parler garder', 2: 'nettoyer laver ranger tailler finir refaire aider terminer cuisiner corriger remplacer decorer poser' };
+  for (const k in EFFORT) for (const m of EFFORT[k].split(' ')) if (VERBE.has(m)) { const r = V.get(m); if (!r || !r.nrj) V.set(m, { ...(r || { ou: null, tps: null }), nrj: [+k, .55] }); }
 
   // ---------- la phrase ----------
   const PORTE = new Set('penser essayer commencer continuer devoir falloir vouloir pouvoir oublier aider arreter eviter falloir songer reussir tenter prevoir'.split(' '));
@@ -838,13 +846,13 @@ croquettes : - - 1
   // des lieux et des gens de travail : ce n'est pas à la maison
   const METIER = / (?:bar|cabinet|atelier|entrepot|refectoire|magasin|boutique|hall|accueil|local|pause|labo|gymnase|club|friteuse|brancard|classe|mme|mr|dr|monsieur|patient|patiente|client|cliente|eleves?|residents?|chantier|bureau|vitrine|caisse|stock) /;
   // chaque indice parle avec sa force ; au-dessous du seuil, on se tait
-  const SEUIL = { tps: .7, ou: .7, nrj: .7 };
+  const SEUIL = { tps: .45, ou: .7, nrj: .45 }; // se tromper de lieu cache une tâche ; ne pas connaître sa durée la cache aussi, alors là on ose plus
   function indices(s) {
     const { v, O, va, T, tete, perdu } = VAGUE.test(s) ? { v: null, O: [], T: [], tete: null } : analyser(s), I = { tps: [], ou: [], nrj: [] }, dire = (r, f, d) => { if (r) for (const k in I) if (r[k]) I[k].push([r[k][0], f * r[k][1], d]); };
     if (v) {
       let trouve = false; for (const o of O.slice(0, 3)) { const r = C.get(v + ' ' + o); if (r) { dire(r, .95, 'couple'); trouve = true; break; } } // le mot exact d'abord, où qu'il soit : « le mail de motivation »
       if (!trouve) for (const o of O.slice(0, 3)) { const f = (FAM[o] || []).find(f => C.has(v + ' ' + f)); if (f) { dire(C.get(v + ' ' + f), .9, 'famille'); trouve = true; break; } }
-      if (!trouve) dire(V.get(v), .85, 'verbe');
+      if (!trouve) dire(V.get(v), .85, 'verbe'); else { const r = V.get(v); if (r) for (const k of ['tps', 'nrj']) if (!I[k].length && r[k]) I[k].push([r[k][0], .85 * r[k][1], 'verbe']); } // le verbe complète ce que le couple ne dit pas
       if (!trouve && /^(?:faire|aller|prendre|avoir)$/.test(v)) for (const o of O.slice(0, 2)) { const r = N.get(o) || (FAM[o] || []).map(f => N.get(f)).find(Boolean); if (r) { dire(r, .8, 'chose'); break; } }
       if (va) I.ou.push(['dehors', .8, 'aller']);
     } else if (tete && !(FAM[tete]?.includes('SPORT') && T.some((t, k) => k && !t.outil && !t.m && !/\d/.test(t.x)) && !/ (?:avec|contre|a|au) /.test(s))) { const r = N.get(tete) || (FAM[tete] || []).map(f => N.get(f)).find(Boolean); if (r) dire(r, .85, 'nom'); } // « réunion labo » : c'est le premier mot qui dit ce que c'est
@@ -879,9 +887,16 @@ croquettes : - - 1
     const l = Object.keys(savoir); if (l.length > 600) l.sort((a, b) => savoir[a].le - savoir[b].le).slice(0, 100).forEach(k => { delete savoir[k]; });
   }
   function supposer(t, savoir) {
-    const o = deviner(t), non = t.non || {}; if (!savoir || !t.mot) return o; const a = appris(savoir, t.mot);
+    const o = deviner(t), non = t.non || {}; parDedans(t, o); if (!savoir || !t.mot) return o; const a = appris(savoir, t.mot);
     for (const k of ['tps', 'nrj', 'ou', 'imp']) if (k in a && !t[k] && !non[k]) { if (a[k]) { o[k] = a[k]; if (k === 'tps' && a.min) o.min = a.min; } else delete o[k]; }
     return o;
+  }
+  // une tâche dont on ne sait rien, mais dont on connaît les sous-tâches : leur temps mis bout à bout, le plus gros effort, le lieu s'il est le même pour toutes
+  function parDedans(t, o) {
+    const l = (t.sous || []).map(x => typeof x === 'string' ? { m: x } : x).filter(x => !x.f); if (l.length < 2) return; const non = t.non || {}, g = l.map(x => deviner({ mot: x.m })), a = k => g.map(x => x[k]).filter(Boolean);
+    if (!t.tps && !o.tps && !non.tps) { const v = a('tps'); if (v.length * 2 >= l.length) { const mn = v.reduce((s, x) => s + [0, 10, 35, 90][x], 0); o.tps = mn <= 15 ? 1 : mn <= 60 ? 2 : 3; } }
+    if (!t.nrj && !o.nrj && !non.nrj) { const v = a('nrj'); if (v.length * 2 >= l.length) o.nrj = Math.max(...v); }
+    if (!t.ou && !o.ou && !non.ou) { const v = a('ou'); if (v.length > 1 && v.length * 2 > l.length && v.every(x => x === v[0])) o.ou = v[0]; }
   }
   function deviner(t) {
     const o = {}, non = t.non || {}; if (!t.mot) return o; const s = plat(t.mot), { I, v } = indices(s);

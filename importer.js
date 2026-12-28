@@ -6,11 +6,16 @@
   // ce qui est devant une ligne : une case, un rond, un tiret… y compris tels qu'une capture les fait lire
   const FAIT = /^(?:\[\s?[xX✓✔vV]\s?\]|\((?:[xX✓✔vV])\)|[☑✅✔✓🗹●◉⦿]\uFE0F?|[@©®](?=\s))\s*/u, LIBRE = /^(?:\(\s?\)|\[\s?\]|[○◯⚪☐□❏❑▢]\uFE0F?|[-–—•·∙*‣◦▪➤→]+(?=\s|[^\s\d-])|\+(?=\s)|[oO0Q°»><«‹](?=\s+\S)|e(?=\s+\S)|\d{1,2}[.)](?=\s))\s*/u, APRES = /\s*[✓✔✅☑]\uFE0F?\s*$/u;
   // l'habillage des applis et du téléphone, qu'une capture lit aussi
-  const BRUIT = /^(?:\W*(?:nouveau rappel|nouvelle (?:tache|liste|note)|ajouter (?:une |un |a la )?(?:tache|liste|element|rappel|note).*|new (?:reminder|list|task)|add (?:a )?(?:task|list|item).*|mes listes|my lists|termines?|completed?|\d+ termines?.*|\d+ completed.*|effacer|afficher(?: les termines)?|masquer.*|modifier|ok|edit|done|rechercher|search|partager|retour|toutes?|all|epinglee?s?|listes?|accueil|inbox|boite de reception)\W*|\W*|[‹<«] ?[\wà-ÿ']+(?: [\wà-ÿ']+)?|\W*\d{1,2}[:h.]\d\d(?:\W+(?:[2-5]g|lte|wi-?fi|\d{1,3}\s?%?|[a-z]{1,3}))*\W*|\d{1,3}\s?%|[2-5]g|\d{1,3}|(?:merci|bonjour|bonsoir|salut|coucou|hello|bisous?|bises?|a \+|a plus|a tout(?: a l'heure)?|ok|stp|svp|s'il te plait)(?: (?:beaucoup|a toi|maman|papa|d'avance))?\W*)$/;
+  const BRUIT = /^(?:\W*(?:nouveau rappel|nouvelle (?:tache|liste|note)|ajouter (?:une |un |a la )?(?:tache|liste|element|rappel|note).*|new (?:reminder|list|task)|add (?:a )?(?:task|list|item).*|mes listes|my lists|termin(?:e|ee|es|ees)?(?: \(\d+\))?|completed?(?: \(\d+\))?|\d+ termines?.*|\d+ completed.*|effacer|afficher(?: les termines)?|masquer.*|modifier|ok|edit|done|rechercher|search|partager|retour|toutes?|all|epinglee?s?|listes?|accueil|inbox|boite de reception)\W*|\W*|[‹<«] ?[\wà-ÿ']+(?: [\wà-ÿ']+)?|\W*\d{1,2}[:h.]\d\d(?:\W+(?:[2-5]g|lte|wi-?fi|\d{1,3}\s?%?|[a-z]{1,3}))*\W*|\d{1,3}\s?%|[2-5]g|\d{1,3}|(?:merci|bonjour|bonsoir|salut|coucou|hello|bisous?|bises?|a \+|a plus|a tout(?: a l'heure)?|ok|stp|svp|s'il te plait)(?: (?:beaucoup|a toi|maman|papa|d'avance))?\W*)$/;
   // la façon de demander, dans un message
   const DEMANDE = /^(?:(?:est-ce que )?tu (?:peux|pourrais|pourras|penses a|penseras a)|peux-tu|pourrais-tu|pense a|n'oublie pas (?:de |d')?|oublie pas (?:de |d')?|il faut(?:drait)?(?: que tu)?|faut) ?/;
   const LIEUX = [[/^(?:a la |la |chez moi|chez nous|dans l'?)?(?:maison|appart(?:ement)?|chez moi|chez nous|domicile|home)$/, 'maison'], [/^(?:au |le )?(?:travail|bureau|boulot|taf|job|pro|work|office)$/, 'travail'], [/^(?:dehors|exterieur|en ville|ville|sorties?|en deplacement|outside|errands)$/, 'dehors']];
   const VAGUE = /^(?:a faire|to ?-?do(?: list)?|todo|choses a faire|ma liste|liste|rappels?|reminders|notes?|taches?|tasks|divers|autres?|perso(?:nnel)?|aujourd'?hui|cette semaine|semaine|plus tard|un jour|en cours|general|vrac|idees?)$/, FORT = /^(?:important(?:es?|s)?|urgent(?:es?|s)?|priorites?|prioritaires?)$/;
+  // « lun. 4 janv. », « 9:30 » : tels que les applis les abrègent
+  const MOIS = { janv: 'janvier', fevr: 'février', fev: 'février', avr: 'avril', juil: 'juillet', sept: 'septembre', oct: 'octobre', nov: 'novembre', dec: 'décembre' }, JOURS = { lun: 'lundi', mar: 'mardi', mer: 'mercredi', jeu: 'jeudi', ven: 'vendredi', sam: 'samedi', dim: 'dimanche' };
+  const clair = s => s.replace(/(\d{1,2}):(\d\d)(?!\d)/g, '$1h$2').replace(/(\d{1,2}(?:er)?) (janv|f[ée]vr?|avr|juil|sept|oct|nov|d[ée]c)(?:\.|(?![\wà-ÿ]))/gi, (_, n, m) => n + ' ' + MOIS[sans(m)]).replace(/(^|[ ,(])(lun|mar|mer|jeu|ven|sam|dim)(?:\.,?|,)? (?=\d)/gi, (_, a, j) => a + JOURS[sans(j)] + ' ');
+  // le titre dit un lieu, mais la tâche peut en dire un autre : « Maison », puis « rendre les livres à la bibliothèque »
+  const ailleurs = (lu, lieu) => { const D = typeof Devine !== 'undefined' ? Devine : null, g = D && D.supposer({ mot: lu.mot, sous: (lu.sous || []).map(m => ({ m })) }, {}); return !!g && !!g.ou && g.ou !== lieu; };
   const nu = s => s.replace(/[\s:.\-–]+$/, '').trim();
   const petit = s => /^[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿœ']/.test(s) && (Q.verbe(s) || /^(?:Le|La|Les|Un|Une|Des|Du|De|Mon|Ma|Mes|Faire|Courses|Commissions|Lessive|Ménage|Poubelles|Vaisselle)(?![\wà-ÿ])/.test(s)) ? s[0].toLowerCase() + s.slice(1) : s; // « Appeler Paul » devient « appeler Paul »
 
@@ -25,21 +30,30 @@
       if (APRES.test(s)) { fait = true; s = s.replace(APRES, ''); } s = s.trim(); if (!/[a-zà-ÿ0-9]/i.test(s) || BRUIT.test(sans(s))) continue; L.push({ s, fait, marque, cran });
     }
     // une ligne à puce décalée appartient à celle du dessus qui l'est moins
-    let tete = null; for (const x of L) if (x.marque) { if (tete && x.cran >= tete.cran + 2) { x.dans = tete; (tete.sous ||= []).push(x); } else tete = x; }
+    // et à la troisième profondeur, à la sous-tâche du dessus. Plus profond, on reste là
+    let tete = null, mere = null; for (const x of L) if (x.marque) { if (tete && x.cran >= tete.cran + 2) { x.dans = tete; if (mere && x.cran >= mere.cran + 2) x.d = 1; else mere = x; (tete.sous ||= []).push(x); } else { tete = x; mere = null; } }
+    // « demain, 10:00 » écrit sous une sous-tâche : c'est son moment à elle
+    { let u = null; for (const x of L) { if (x.vide) continue; if (x.dans) { u = x; continue; } if (x.marque) { u = null; continue; } if (u) { const s = Q.lire(clair(x.s), now); if (s.q && s.seul) { u.s += ', ' + x.s; x.pris = 1; } u = null; } } }
     const pleines = L.filter(x => !x.vide), marquees = pleines.filter(x => x.marque).length, puces = marquees >= 2 && marquees * 3 >= pleines.length, R = []; let titre = null;
     const suivante = k => { for (let i = k + 1; i < L.length; i++) if (!L[i].vide) return L[i]; return null; };
-    const heure = s => s.replace(/(\d{1,2}):(\d\d)(?!\d)/g, '$1h$2'), une = s => { const lu = Q.lire(heure(s), now); return { ...lu, mot: petit(lu.mot) }; };
+    const une = s => { const lu = Q.lire(clair(s), now); return { ...lu, mot: petit(lu.mot) }; };
     // « courses » et ce qui est décalé dessous : une tâche et sa liste. Ce qui a son propre jour (« rdv » : « dentiste, 12/03 9h ») devient une tâche à part, qui garde le nom du dessus
     const bas = s => s.replace(/^[A-ZÀ-Þ](?=[a-zà-ÿ])/, c => c.toLowerCase());
-    function famille(x) {
-      const n = sans(nu(x.s)), lieu = (LIEUX.find(l => l[0].test(n)) || [])[1], fort = FORT.test(n), range = lieu || fort || VAGUE.test(n), l = x.sous.map(y => ({ y, lu: une(y.s), fait: x.fait || y.fait })).filter(y => y.lu.mot);
-      const seules = l.filter(y => range || y.lu.q || y.lu.r), reste = l.filter(y => !seules.includes(y)), a = une(nu(x.s));
-      for (const { y, lu, fait } of seules) { if (lieu && !lu.ou) lu.ou = lieu; if (fort) lu.imp = true; if (!range && !Q.verbe(lu.mot)) lu.mot = /^(?:rdv|rendez-?vous)$/.test(n) ? nu(x.s) + ' ' + lu.mot : lu.mot + ' (' + bas(a.mot) + ')'; R.push({ lu, dit: y.s, fait }); }
-      if (!range && (reste.length || Q.verbe(a.mot) || a.q)) { const afaire = reste.filter(y => !y.fait), s = (x.fait ? reste : afaire).map(y => y.lu.mot); R.push({ lu: s.length ? { ...a, mot: bas(a.mot), sous: s } : a, dit: x.s, fait: x.fait }); }
+    function famille(x, T) {
+      const n = sans(nu(x.s)), lieu = (LIEUX.find(l => l[0].test(n)) || [])[1], fort = FORT.test(n), range = lieu || fort || VAGUE.test(n), a = une(nu(x.s)), ajoute = (lu, dit, fait) => { if (T && T.lieu && !lu.ou && !ailleurs(lu, T.lieu)) lu.ou = T.lieu; if (T && T.imp) lu.imp = true; R.push({ lu, dit, fait }); };
+      // chaque sous-tâche avec ce qu'elle contient
+      const G = []; for (const y of x.sous) { const o = { y, lu: une(y.s), fait: x.fait || y.fait, l: [] }; if (!o.lu.mot) continue; if (y.d && G.length) G[G.length - 1].l.push(o); else G.push(o); }
+      const S = [], D = [], seules = []; const pose = (o, d) => { S.push(o.lu.mot); D.push(d); };
+      for (const g of G) {
+        const l = g.l.filter(o => { if (!o.lu.q && !o.lu.r) return true; seules.push([o, g.lu.mot]); return false; }), reste = l.filter(o => !o.fait);
+        if (range || g.lu.q || g.lu.r) { if (reste.length) { g.lu.sous = reste.map(o => o.lu.mot); } seules.push([g, range ? '' : a.mot]); } else { if (g.fait && !x.fait) continue; pose(g, 0); (x.fait ? l : reste).forEach(o => pose(o, 1)); }
+      }
+      if (!range && (S.length || Q.verbe(a.mot) || a.q || a.r)) ajoute(S.length ? { ...a, mot: bas(a.mot), sous: S, d: D } : a, x.s, x.fait);
+      for (const [{ y, lu, fait }, nom] of seules) { if (lieu && !lu.ou) lu.ou = lieu; if (fort) lu.imp = true; if (nom && !Q.verbe(lu.mot)) lu.mot = /^(?:rdv|rendez-?vous)$/.test(sans(nom)) ? nom + ' ' + lu.mot : lu.mot + ' (' + bas(nom) + ')'; ajoute(lu, y.s, fait); }
     }
     L.forEach((x, k) => {
-      if (x.vide) { const n = suivante(k); if (titre && titre.n && !(n && n.marque)) titre = null; return; }
-      if (x.dans) return; if (x.sous) { titre = null; return famille(x); }
+      if (x.pris) return; if (x.vide) { const n = suivante(k); if (titre && titre.n && !(n && n.marque)) titre = null; return; }
+      if (x.dans) return; if (x.sous) { const T = titre && !titre.l ? titre : null; if (!T) titre = null; else T.n = 1; return famille(x, T); }
       const n = sans(nu(x.s)), avant = R[R.length - 1], apres = suivante(k);
       // la suite d'une ligne trop longue
       if (puces && !x.marque && avant && avant.lu && (L[k - 1] || {}).s && L[k - 1].s.length > 27 && /^[a-zà-ÿ(]/.test(x.s) && !/:/.test(x.s) && !Q.verbe(x.s)) { avant.dit += ' ' + x.s; const lu = Q.couper(avant.dit, now)[0]; avant.lu = { ...avant.lu, ...lu, mot: petit(lu.mot) }; return; }
@@ -50,11 +64,11 @@
         if (!x.marque && apres && (/:\s*$/.test(x.s) || puces && apres.marque && !Q.verbe(x.s) && n.split(' ').length <= 4 && !Q.lire(x.s, now).q)) { titre = { nom: nu(x.s), l: [] }; R.push({ titre }); return; }
       }
       // « demain, 10:00 » tout seul sous une tâche : c'est son moment
-      const seul = !x.marque && avant && !avant.titre && Q.lire(x.s.replace(/(\d{1,2}):(\d\d)/, '$1h$2'), now);
+      const seul = !x.marque && avant && !avant.titre && Q.lire(clair(x.s), now);
       if (!avant && !x.marque && apres && apres.marque && Q.lire(x.s, now).seul) return; // « week-end », en tête : le nom de la page
       if (seul && seul.q && seul.seul) { if (!avant.lu.q) { avant.lu.q = seul.q; if (seul.r) avant.lu.r = seul.r; } return; }
-      let dit = x.s.replace(/(\d{1,2}):(\d\d)(?!\d)/g, '$1h$2'); if (titre && puces && !x.marque && /:/.test(dit)) titre = null; const t = titre, d = DEMANDE.exec(sans(dit)); if (d && dit.length > d[0].length + 3) dit = dit.slice(d[0].length).replace(/\s*\?+\s*$/, '');
-      for (const lu of Q.couper(dit, now)) { if (!lu.mot) continue; const o = { ...lu, mot: petit(lu.mot) }; if (t && t.lieu && !o.ou) o.ou = t.lieu; if (t && t.imp) o.imp = true; if (t) t.n = 1; const r = { lu: o, dit, fait: x.fait, dans: t && t.l ? t : null }; if (r.dans) t.l.push(r); R.push(r); }
+      let dit = clair(x.s); if (titre && puces && !x.marque && /:/.test(dit)) titre = null; const t = titre, d = DEMANDE.exec(sans(dit)); if (d && dit.length > d[0].length + 3) dit = dit.slice(d[0].length).replace(/\s*\?+\s*$/, '');
+      for (const lu of Q.couper(dit, now)) { if (!lu.mot) continue; const o = { ...lu, mot: petit(lu.mot) }; if (t && t.lieu && !o.ou && !ailleurs(o, t.lieu)) o.ou = t.lieu; if (t && t.imp) o.imp = true; if (t) t.n = 1; const r = { lu: o, dit, fait: x.fait, dans: t && t.l ? t : null }; if (r.dans) t.l.push(r); R.push(r); }
     });
     // un titre sans lieu : si ce sont des choses à faire, chacune est une tâche ; sinon (« valise »), c'est une liste
     const S = []; for (const r of R) {
@@ -62,7 +76,7 @@
       else if (!r.dans || !r.dans.liste) S.push(r);
     }
     const vu = new Set(), la = new Set(deja.filter(t => !t.fait).map(t => sans(t.mot)));
-    return S.filter(r => { const c = sans(r.lu.mot) + (r.lu.sous || []).join(); if (vu.has(c)) return false; vu.add(c); return true; }).slice(0, 400).map(r => ({ lu: r.lu, dit: r.dit || r.lu.mot, fait: !!r.fait, double: !r.lu.sous && la.has(sans(r.lu.mot)) }));
+    return S.filter(r => { const c = sans(r.lu.mot) + (r.lu.sous || []).join(); if (r.lu.d && !r.lu.d.some(Boolean)) delete r.lu.d; if (vu.has(c)) return false; vu.add(c); return true; }).slice(0, 400).map(r => ({ lu: r.lu, dit: r.dit || r.lu.mot, fait: !!r.fait, double: !r.lu.sous && la.has(sans(r.lu.mot)) }));
   }
 
   // ---------- lire une image, ici, dans le téléphone ----------
@@ -111,9 +125,15 @@
       const mots = l.m.filter(w => w.confidence > 45 && /[a-zà-ÿ0-9]{3}/i.test(w.text)); if (!mots.length || y < H * .05 && /^\d{1,2}[:.h]\d\d/.test(l.m[0].text)) continue; S.push({ y, m: l.m }); }
     return S.sort((a, b) => a.y - b.y).map(({ c, m }) => { const t = m.sort((a, b) => a.bbox.x0 - b.bbox.x0).map(w => w.text).join(' ').replace(/^[|_—–\-.,;:'’"“”()[\]{}\s]+(?=[\wà-ÿ])/i, '').trim(), barre = c && c.fait && !/ /.test(t) ? t.replace(/-/g, ' ') : t; return c ? /[a-zà-ÿ0-9]/i.test(t) ? '    '.repeat(cran(c)) + (c.fait ? '[x] ' : '- ') + barre : '' : t; }).join('\n');
   }
+  // sans case à cocher : le début de chaque ligne dit sa profondeur
+  function retrait(blocs, W) {
+    const L = []; let bas_ = 0; for (const b of blocs || []) for (const p of b.paragraphs) for (const l of p.lines) { const m = l.words.filter(w => w.text.trim()); if (m.length) L.push({ x: m[0].bbox.x0, y0: l.bbox.y0, y1: l.bbox.y1, t: m.map(w => w.text).join(' ') }); }
+    if (!L.length) return ''; L.sort((a, b) => a.y0 - b.y0); const cols = [], pas = W * .035, P = L.filter(l => LIBRE.test(l.t) || FAIT.test(l.t)); for (const x of P.map(l => l.x).sort((a, b) => a - b)) if (!cols.length || x - cols[cols.length - 1] > pas) cols.push(x);
+    return L.map(l => { const n = cols.filter(u => u <= l.x + pas * .6).length - 1, trou = bas_ && l.y0 - bas_ > (l.y1 - l.y0) * 1.3; bas_ = l.y1; return (trou ? '\n' : '') + '    '.repeat(Math.max(0, n)) + l.t; }).join('\n');
+  }
   async function lireImages(fichiers, avance) {
     const w = await preparer(); let t = '';
-    for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); const { c, cases } = await image(fichiers[i]), { data } = await w.recognize(c, {}, { text: true, blocks: true }); t += (cases.length ? remettre(data.blocks, cases, c.height) : data.text) + '\n'; }
+    for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); const { c, cases } = await image(fichiers[i]), { data } = await w.recognize(c, {}, { text: true, blocks: true }); t += (cases.length ? remettre(data.blocks, cases, c.height) : retrait(data.blocks, c.width) || data.text) + '\n'; }
     suivre = null; return t;
   }
   Object.assign(Q, { lireListe, lireImages, preparer, ranger });

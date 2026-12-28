@@ -153,11 +153,14 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #nom{padding:0 12px 0 calc(12px + .15em);min-height:48px;font-size:15px;font-weight:600;letter-spacing:.15em;color:var(--encre)}
 /* au-dessus de la bulle : les signes. Bulle vide, ils trient la liste ; dès qu'on écrit, ils disent où, combien de temps et quelle énergie pour cette tâche-là. Dessous : ce que l'appli a compris du reste. */
 #dessus{flex:none;position:relative;height:48px}
+/* la liste s'éteint doucement avant les signes, et sous le titre, au lieu d'être coupée net */
+#dessus::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:64px;pointer-events:none;background:linear-gradient(to top,#000,#000000e0 18%,#000000a8 40%,#00000057 65%,#0000001c 85%,#0000)}
+#tete{position:relative}#tete::after,#averti:not([hidden])::after{content:'';position:absolute;z-index:1;left:0;right:0;top:100%;height:20px;pointer-events:none;background:linear-gradient(#000,#00000080 45%,#0000)}#averti{position:relative}#tete:has(+#averti:not([hidden]))::after{display:none}
 #moment{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,100px);justify-content:center;width:auto;max-width:none;margin:0;transition:opacity .2s}
 #moment button{min-height:48px;padding:0;font-size:15px;color:var(--sombre)}
 .ecrit #moment button:not(.choisi){color:var(--doux)}
 #liste.eteint~#dessus:not(.ecrit) #moment{opacity:.45}
-#liste{padding:18px 12px 28px}
+#liste{padding:18px 12px 56px}
 #liste li{border-radius:20px}
 #liste .rond{width:38px;min-height:48px;padding:0 0 0 12px}
 #liste .rond svg{width:14px;height:14px;margin:17.5px 0 0;stroke:var(--sombre);stroke-width:2.1}
@@ -195,6 +198,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 .sous{display:none;margin:6px 0 2px}.ouverte .sous:not(:empty){display:block}
 .etape{position:relative;display:flex;align-items:flex-start;touch-action:pan-y}
 .etape>*:not(.geste){transform:translateX(var(--x,0px))}.etape.rend>*:not(.geste){transition:transform .32s cubic-bezier(.32,.72,.2,1)}
+.etape.bas_{margin-left:26px}.etape.portee{z-index:3;pointer-events:none}.etape.portee::before{content:'';position:absolute;inset:0 calc(var(--g,0px) - 4px) 0 calc(-12px - var(--k,0px));background:#262626}.etape.portee.p1::before{border-radius:12px 12px 0 0}.etape.portee.pz::before{border-radius:0 0 12px 12px}.etape.portee.p1.pz::before{border-radius:12px}.porte .etape:not(.portee){transition:transform .2s cubic-bezier(.32,.72,.2,1)}.etape.portee{transition:left .16s ease-out;left:0}
 .etape .coche{flex:none;display:flex;align-items:flex-start;width:36px;min-height:40px;margin-left:-10px;padding:13px 0 0 10px}
 #liste .etape .coche svg{width:14px;height:14px;stroke:var(--sombre)!important;stroke-width:2.1}#liste .etape .coche path{stroke-width:2.7}
 .etape .dit,.etape input{flex:1;min-height:40px;padding:8px 0;line-height:24px;overflow-wrap:anywhere}
@@ -293,14 +297,14 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 #feuille{flex:0 1 230px;min-height:0;width:250px;margin:auto 0;position:relative;overflow:hidden;border:1px solid var(--trait);border-radius:24px;background:#1b1b1b}
 #modele{padding:21px 22px;font-size:15px;line-height:20px;color:var(--doux)}#modele p{position:relative;margin:0;padding:13px 0 13px 27px;white-space:nowrap}#modele p::before{content:'';position:absolute;left:0;top:16px;width:13px;height:13px;border:1px solid var(--sombre);border-radius:50%}
 #vue{display:block;width:100%;height:100%;object-fit:cover;object-position:top;opacity:.55}
-#feuille hr{position:absolute;left:0;right:0;top:0;height:1.5px;margin:0;border:0;background:var(--encre);box-shadow:0 0 22px 5px #ffffff30;transition:top .3s linear}
+#feuille hr{position:absolute;left:0;right:0;top:0;height:1.5px;margin:0;border:0;background:var(--encre);box-shadow:0 0 26px 7px #ffffff38}
 #etat{flex:none;margin:0 0 24px;min-height:67px;font-size:19px;line-height:25px;font-weight:400;text-align:center}#etat span{display:block}#etat small{display:block;margin-top:2px;font-size:15px;line-height:20px;color:var(--doux);text-wrap:balance}
 #captures{flex:none;position:relative;overflow:hidden}#captures input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}#captures:has(:focus-visible){outline:1.5px solid var(--sombre);outline-offset:3px}
 #laisser{flex:none;min-height:48px;margin-top:8px;padding:0 24px;color:var(--doux)}
 #source.lit #captures,#source.lit #laisser{opacity:0;pointer-events:none}#captures,#laisser{transition:opacity .2s}
 #tri{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 -24px}#tri[hidden],#source[hidden],#apporter[hidden]{display:none}
 #tri ul{flex:1;min-height:0;overflow:hidden auto;scrollbar-width:none;list-style:none;margin:0;padding:18px 12px 40px}#tri ul::-webkit-scrollbar{display:none}#tri .saut{margin-top:28px}
-#tri li button{display:flex;gap:12px;width:100%;min-height:48px;padding:11px 12px;text-align:left}#tri li div{flex:1}#tri li span{overflow-wrap:anywhere}#tri em{font-style:normal;color:var(--doux);margin-left:3px}#tri li small{display:block;font-size:15px;line-height:20px;margin-top:1px;color:var(--doux)}#tri small:empty{display:none}
-#tri li svg{flex:none;width:18px;height:18px;margin-top:3px;fill:none;stroke:var(--doux);stroke-width:1.7;overflow:visible}#tri li svg path{stroke:var(--encre);stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}#tri .non path{opacity:0}#tri .non svg{stroke:var(--sombre)}#tri .non span,#tri .non small,#tri .non em{color:var(--sombre)}
+#tri li button{display:flex;gap:12px;width:100%;min-height:48px;padding:11px 12px;text-align:left}#tri li div{flex:1}#tri li span{overflow-wrap:anywhere}#tri em{display:block;font-style:normal;color:var(--doux);font-size:16px;line-height:26px;margin-top:4px}#tri em:empty{display:none}#tri em span{display:block}#tri em .bas_{padding-left:20px}#tri li small{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:2px;color:var(--encre)}#tri li small i{font-style:normal;text-transform:uppercase;font-size:12.5px;line-height:24px;font-weight:500;letter-spacing:.065em}#tri li small .devine{position:relative;color:var(--doux)}#tri li small .devine::after{content:'';position:absolute;inset:-6px -9px}#tri small:empty{display:none}
+#tri li svg{flex:none;width:18px;height:18px;margin-top:3px;fill:none;stroke:var(--doux);stroke-width:1.7;overflow:visible}#tri li svg path{stroke:var(--encre);stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}#tri .non path{opacity:0}#tri .non svg{stroke:var(--sombre)}#tri .non span,#tri .non small,#tri .non em,#tri .non small i{color:var(--sombre)}
 #valider{flex:none;position:relative;display:grid;grid-template-columns:1fr 2fr;gap:0 10px;padding:0 12px calc(var(--bas) + 18px)}#valider::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:34px;background:linear-gradient(transparent,#000);pointer-events:none}
 #valider p{grid-column:1/3;margin:4px 0 12px;text-align:center;font-size:15px;line-height:20px;color:var(--doux)}#jeter{min-height:54px;text-align:center;color:var(--doux)}#garde:disabled{color:var(--sombre)}

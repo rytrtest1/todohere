@@ -6,7 +6,7 @@ const Dehors = (() => {
   function tache(x) {
     const m = x && mot(x.mot); if (!m) return null; const t = { mot: m, dit: mot(x.dit) || m, q: null, r: null, le: Number.isFinite(x.le) ? x.le : Date.now(), fait: Number.isFinite(x.fait) && x.fait ? x.fait : null };
     if (x.q && jour.test(x.q.j)) { t.q = { ...x.q }; if (t.q.h && !heure.test(t.q.h)) delete t.q.h; if (t.q.du && !jour.test(t.q.du)) { delete t.q.du; delete t.q.nom; delete t.q.des; } if (t.q.nom) t.q.nom = mot(t.q.nom, 60); } if (t.q && x.r && typeof x.r === 'object') t.r = x.r;
-    const s = Array.isArray(x.sous) ? x.sous.slice(0, 500).map(y => ({ m: mot(y && y.m, 200), f: y && Number.isFinite(y.f) ? y.f : 0 })).filter(y => y.m) : []; if (s.length) t.sous = s;
+    const s = Array.isArray(x.sous) ? x.sous.slice(0, 500).map(y => ({ m: mot(y && y.m, 200), f: y && Number.isFinite(y.f) ? y.f : 0, ...(y && y.d ? { d: 1 } : {}) })).filter(y => y.m) : []; if (s.length) { delete s[0].d; t.sous = s; }
     if (['travail', 'dehors', 'maison'].includes(x.ou)) t.ou = x.ou; for (const k of ['tps', 'nrj']) if ([1, 2, 3].includes(x[k])) t[k] = x[k]; for (const k of ['min', 'depuis', 'rang', 'rj', 'fixe', 'sonne']) if (Number.isFinite(x[k])) t[k] = x[k];
     if (x.imp) t.imp = true; if (jour.test(x.eu || '')) t.eu = x.eu; if (x.non && typeof x.non === 'object') { t.non = {}; for (const k of ['tps', 'ou', 'nrj', 'imp']) if (x.non[k]) t.non[k] = 1; } if (x.sans) t.sans = 1; if (typeof x.rappel === 'boolean') t.rappel = x.rappel; if (x.al && jour.test(x.al.j) && heure.test(x.al.h)) t.al = { j: x.al.j, h: x.al.h, ...(x.al.flou && { flou: 1 }) };
     try { const n = new Date(); Quand.direTout(t, n); Quand.rappel({ ...t }, n); if (t.r) { Quand.renouveler(JSON.parse(JSON.stringify(t)), n); Quand.direRegle(t.r); } } catch (e) { t.r = null; try { Quand.direTout(t, new Date()); } catch (_) { t.q = null; } }
@@ -21,8 +21,8 @@ const Dehors = (() => {
   const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), de64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
   const seul = window.self === window.top; // une vraie page, pas un cadre dans une autre appli
   /** en clair, pour être lu dans un message, et recollé tel quel dans la bulle */
-  function dire(t, now) { const l = (t.sous || []).filter(x => !x.f).map(x => '- ' + x.m), d = t.q ? Quand.direTout(t, now) : ''; return t.mot + (d ? ', ' + d : '') + (l.length ? ' :\n' + l.join('\n') : ''); }
-  function lien(t) { if (!seul) return ''; const { mot, q, r, ou, imp, sous } = t; return location.origin + location.pathname + '#recu=' + b64(JSON.stringify({ mot, q, r, ou, imp, sous: (sous || []).filter(x => !x.f).map(x => ({ m: x.m })) })); }
+  function dire(t, now) { const l = (t.sous || []).filter(x => !x.f).map(x => (x.d ? '   - ' : '- ') + x.m), d = t.q ? Quand.direTout(t, now) : ''; return t.mot + (d ? ', ' + d : '') + (l.length ? ' :\n' + l.join('\n') : ''); }
+  function lien(t) { if (!seul) return ''; const { mot, q, r, ou, imp, sous } = t; return location.origin + location.pathname + '#recu=' + b64(JSON.stringify({ mot, q, r, ou, imp, sous: (sous || []).filter(x => !x.f).map(x => x.d ? { m: x.m, d: 1 } : { m: x.m }) })); }
   function recu(s) { const m = /#recu=([\w-]+)/.exec(s); if (!m) return null; try { const t = tache(JSON.parse(de64(m[1]))); if (t) { t.le = Date.now(); t.depuis = t.le; } return t; } catch (e) { return null; } }
 
   // ---------- donner un fichier, par le chemin que ce téléphone permet ----------

@@ -48,10 +48,10 @@
   const PART = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 11V2.4M6.3 5.4l3.2-3.2 3.2 3.2M5.2 8.2H4v7.4h11V8.2h-1.2"/></svg>';
   const CALENDRIER = '<svg class="cal" viewBox="0 0 19 18" aria-hidden="true"><rect x="3" y="3.6" width="13" height="11.8" rx="2.4"/><path d="M3 7.4h13M6.6 2v3M12.4 2v3"/></svg>';
   // ce qui reste de la liste, à la suite du titre : quatre au plus, puis le compte
-  const restes = t => { const l = (t.sous || []).filter(x => t.fait || !x.f).map(x => x.m); return l.length > 4 ? l.slice(0, 3).join(', ') + ' et ' + (l.length - 3) + ' autres' : l.join(', '); };
+  const restes = t => { const l = (t.sous || []).filter(x => !x.d && (t.fait || !x.f)).map(x => x.m); return l.length > 4 ? l.slice(0, 3).join(', ') + ' et ' + (l.length - 3) + ' autres' : l.join(', '); };
   // la même flèche pour ajouter une sous-tâche et pour dire qu'il y en a
   const FLECHE = '<svg viewBox="0 0 25 25" aria-hidden="true"><path d="M4 2v9.5a5 5 0 0 0 5 5h13M16.5 11l5.5 5.5-5.5 5.5"/></svg>';
-  const reste = t => (t.sous || []).filter(x => t.fait || !x.f).length;
+  const reste = t => (t.sous || []).filter(x => !x.d && (t.fait || !x.f)).length; // d : sous une sous-tâche, qui est la première sans d au-dessus
   // montrées : toutes avec le bouton du bas, ou une seule en touchant sa flèche ; et, en cherchant, celles où est le mot
   const montrees = t => !!t.sous && !t.fait && (cherche && mot.value.trim() ? t.sous.some(x => trouve({ mot: x.m }, mot.value.trim())) : !!t.dep);
   const nommer = t => (t.mot + ' ' + restes(t)).trim();
@@ -139,12 +139,20 @@
       li.classList.add('ouverte'); li.classList.remove('neuve'); $('liste').classList.add('eteint'); jl.before(so); date(); etapes();
       if (avant) { const L = $('liste'), z = L.scrollTop; for (const x of L.children) if (x !== li) { const y = avant[x.dataset.le] - vraie(x); if (Math.abs(y) > .5) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], VITE); } li.animate([{ clipPath: 'inset(0 0 ' + Math.max(0, li.offsetHeight - h0) + 'px 0 round 22px)' }, { clipPath: 'inset(0 0 0 0 round 22px)' }], VITE); }
       amener(li, !calme); // ouverte en bas, elle remonte pour se voir entière
-      if (t.tuto) { ev.style.display = 'none'; guider('en gris, ce que l’appli suppose', 'touche si c’est faux'); } else if (Object.keys(supposer(t)).length) conseiller('gris');
+      if (t.tuto) { ev.style.display = 'none'; guider('en gris, ce que l’appli suppose', 'touche si c’est faux'); } else { if (Object.keys(supposer(t)).length) conseiller('gris'); if (dejaSu('gris') && (t.sous || []).length > 1) conseiller('etapes'); }
     }
-    function fini() { ajouter(); jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
+    function fini() { ajouter(); clearTimeout(revient); sousQui = null; jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
 
     // ---------- les sous-tâches ----------
-    let champ = null; // la ligne « ↳ sous-tâche », là dès que la tâche est ouverte
+    let champ = null, sousQui = null, revient; // la ligne « ↳ sous-tâche », là dès que la tâche est ouverte. On touche une sous-tâche : elle vient se mettre dessous
+    const finDe = (l, x) => { let k = l.indexOf(x) + 1; while (k < l.length && l[k].d) k++; return k; }, mere = x => { const l = t.sous || []; let k = l.indexOf(x); while (k > 0 && l[k].d) k--; return l[k]; };
+    const droit = () => { if (t.sous && t.sous[0] && t.sous[0].d) delete t.sous[0].d; }, rangees = () => [...so.children].filter(y => y.x);
+    // la ligne va sous la sous-tâche qu'on touche, puis redescend dès qu'on n'y est plus
+    function poserLigne(x) {
+      if (!champ) return; const n = champ.parentNode; if (x && !(t.sous || []).includes(x)) x = null; if (sousQui === x && n.isConnected) return; sousQui = x; n.classList.toggle('bas_', !!x);
+      const apres = x && rangees().find(y => y.x === t.sous[finDe(t.sous, x) - 1]); if (apres) apres.after(n); else so.append(n); if (!calme) n.animate([{ opacity: 0 }, { opacity: 1 }], VITE);
+    }
+    const quitter = () => { clearTimeout(revient); revient = setTimeout(() => { const a = document.activeElement; if (!la() || !champ || !sousQui || a === champ || a && a.isContentEditable || champ.value.trim()) return; poserLigne(null); }, 320); };
     const garderEtapes = () => { if (t.sous && !t.sous.length) delete t.sous; garder(); date(); };
     function etapes(viser) {
       if (!la()) return; const l = t.sous || [];
@@ -152,30 +160,62 @@
       const avant = champ ? champ.value : ''; champ = document.createElement('input'); champ.type = 'text'; champ.placeholder = 'sous-tâche'; champ.value = avant; champ.enterKeyHint = 'next'; champ.autocapitalize = 'none'; champ.setAttribute('aria-label', 'ajouter une sous-tâche'); plus.append(champ);
       plus.firstChild.onclick = () => champ.focus();
       // une liste collée : une ligne, une sous-tâche
-      champ.onpaste = e => { const l = e.clipboardData.getData('text/plain').split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean); if (l.length < 2) return; e.preventDefault(); ajouter(); t.sous = [...(t.sous || []), ...l.map(m => ({ m, f: 0 }))]; garderEtapes(); etapes(true); };
-      champ.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (champ.value.trim()) { ajouter(); etapes(true); } else fermer(); } else if (e.key === 'Escape') { champ.value = ''; fermer(); } };
-      so.replaceChildren(...l.map(etape), plus); if (viser) { champ.focus({ preventScroll: true }); amener(champ.parentNode); }
+      champ.onpaste = e => { const l = e.clipboardData.getData('text/plain').split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean); if (l.length < 2) return; e.preventDefault(); ajouter(); glisserDans(l); garderEtapes(); etapes(true); };
+      champ.onblur = quitter; champ.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (champ.value.trim()) { ajouter(); etapes(true); } else if (sousQui) { poserLigne(null); champ.focus({ preventScroll: true }); amener(champ.parentNode); } else fermer(); } else if (e.key === 'Escape') { champ.value = ''; fermer(); } };
+      droit(); so.replaceChildren(...l.map(etape), plus); { const x = sousQui; sousQui = null; if (x) poserLigne(x); } if (viser) { champ.focus({ preventScroll: true }); amener(champ.parentNode); }
     }
     // « œufs, lait et beurre » tapé d'un coup fait trois lignes
+    const glisserDans = l => { const s = t.sous || [], q = sousQui && s.includes(sousQui) ? sousQui : null, n = l.map(m => q ? { m, f: 0, d: 1 } : { m, f: 0 }); if (q) q.f = 0; t.sous = q ? [...s.slice(0, finDe(s, q)), ...n, ...s.slice(finDe(s, q))] : [...s, ...n]; };
     function ajouter() {
       const v = champ && champ.value.trim(); if (!v) return; champ.value = '';
-      t.sous = [...(t.sous || []), ...Quand.morceaux(v).map(m => ({ m: Mots.bas(m.replace(/'/g, '’')), f: 0 }))]; garderEtapes();
+      glisserDans(Quand.morceaux(v).map(m => Mots.bas(m.replace(/'/g, '’')))); garderEtapes();
     }
     function etape(x) {
-      const r = document.createElement('div'), c = document.createElement('button'), p = document.createElement('span'); r.className = 'etape' + (x.f ? ' f' : ''); c.type = 'button'; c.className = 'coche'; c.innerHTML = b.innerHTML; c.setAttribute('role', 'checkbox'); c.setAttribute('aria-checked', !!x.f); c.setAttribute('aria-label', x.m);
+      const r = document.createElement('div'), c = document.createElement('button'), p = document.createElement('span'); r.x = x; r.className = 'etape' + (x.f ? ' f' : '') + (x.d ? ' bas_' : ''); c.type = 'button'; c.className = 'coche'; c.innerHTML = b.innerHTML; c.setAttribute('role', 'checkbox'); c.setAttribute('aria-checked', !!x.f); c.setAttribute('aria-label', x.m);
       p.className = 'dit'; p.textContent = x.m; p.tabIndex = 0; p.setAttribute('role', 'button'); r.append(c, p); r.insertAdjacentHTML('beforeend', VA + JETTE);
       const faire = () => {
-        x.f = x.f ? 0 : Date.now(); r.classList.toggle('f', !!x.f); c.setAttribute('aria-checked', !!x.f); garderEtapes();
+        // cocher une sous-tâche coche ce qu'elle contient ; cocher tout ce qu'elle contient la coche
+        x.f = x.f ? 0 : Date.now(); const l = t.sous; if (!x.d) for (let k = l.indexOf(x) + 1; k < l.length && l[k].d; k++) l[k].f = x.f; else { const m = mere(x), k = l.indexOf(m); m.f = l.slice(k + 1, finDe(l, m)).every(y => y.f) ? x.f : 0; }
+        for (const y of rangees()) { y.classList.toggle('f', !!y.x.f); y.querySelector('.coche').setAttribute('aria-checked', !!y.x.f); } garderEtapes();
         if (!la() && x.f && !t.sous.every(y => y.f)) { agi('fait'); ranger(); }
         // la dernière est faite : la tâche aussi
         if (x.f && t.sous.every(y => y.f)) setTimeout(() => { if (t.fait || !t.sous || !t.sous.every(y => y.f)) return; ajouter(); if (!t.sous.every(y => y.f)) return etapes(); if (la()) fermer(); const m = [...$('liste').children].find(y => y.dataset.le == t.le); if (m) m.faire(); else { t.fait = Date.now(); garder(); } }, 700);
       };
-      const jeter = () => { const k = t.sous.indexOf(x); if (k < 0) return; t.sous.splice(k, 1); if (!t.sous.length) delete t.sous; garder(); date(); la() ? etapes(!!champ && document.activeElement === champ) : r.remove(); agi('supprimé'); };
-      c.onclick = faire; glisser(r, { libre: () => !p.hasAttribute('contenteditable') && (la() || !ouverte), faire, jeter });
-      p.onclick = e => { if (!la()) { if (e) e.stopPropagation(); ouverte ? fermer() : ouvrir(); return; } if (p.hasAttribute('contenteditable')) return; ecrit(); s.textContent = t.mot; p.setAttribute('contenteditable', 'true'); p.autocapitalize = 'none'; p.focus(); const g = document.createRange(), y = getSelection(); g.selectNodeContents(p); g.collapse(false); y.removeAllRanges(); y.addRange(g); };
-      p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (p.hasAttribute('contenteditable')) p.blur(); else p.onclick(); } };
-      p.onpaste = s.onpaste; p.onblur = () => { if (!p.hasAttribute('contenteditable')) return; p.removeAttribute('contenteditable'); const m = p.textContent.trim().replace(/\s+/g, ' '); if (!m) jeter(); else { x.m = p.textContent = m; garderEtapes(); } };
+      const jeter = () => { const k = t.sous.indexOf(x); if (k < 0) return; const n = x.d ? 1 : finDe(t.sous, x) - k, partis = t.sous.splice(k, n); if (sousQui === x) sousQui = null; if (!t.sous.length) delete t.sous; garder(); date(); la() ? etapes(!!champ && document.activeElement === champ) : rangees().forEach(y => { if (partis.includes(y.x)) y.remove(); }); agi('supprimé'); };
+      c.onclick = faire; glisser(r, { libre: () => !p.hasAttribute('contenteditable') && (la() || !ouverte) && !portee, faire, jeter }); porter(r, x, () => la() && !p.hasAttribute('contenteditable'));
+      p.onclick = e => { if (!la()) { if (e) e.stopPropagation(); ouverte ? fermer() : ouvrir(); return; } if (p.hasAttribute('contenteditable')) return; if (champ && champ.value.trim()) { ajouter(); etapes(); const y = rangees().find(y => y.x === x); if (y) y.querySelector('.dit').onclick(); return; } ecrit(); s.textContent = t.mot; poserLigne(mere(x)); p.setAttribute('contenteditable', 'true'); p.autocapitalize = 'none'; p.focus(); const g = document.createRange(), y = getSelection(); g.selectNodeContents(p); g.collapse(false); y.removeAllRanges(); y.addRange(g); };
+      p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (p.hasAttribute('contenteditable')) { p.blur(); poserLigne(null); } else p.onclick(); } };
+      p.onpaste = s.onpaste; p.onblur = () => { if (!p.hasAttribute('contenteditable')) return; p.removeAttribute('contenteditable'); quitter(); const m = p.textContent.trim().replace(/\s+/g, ' '); if (!m) jeter(); else { x.m = p.textContent = m; garderEtapes(); } };
       return r;
+    }
+    // Maintenir une sous-tâche la soulève : en haut ou en bas, elle change de place ; à droite, elle passe sous celle du dessus ; à gauche, elle en sort. Ce qu'elle contient la suit.
+    let portee = null;
+    function porter(r, x, libre) {
+      let attente, x0, y0;
+      const debut = p => { clearTimeout(attente); if (!libre() || (t.sous || []).length < 2) return; x0 = p.clientX; y0 = p.clientY; attente = setTimeout(() => {
+        if (!r.isConnected || !libre() || portee) return; if (champ && champ.value.trim()) ajouter(), etapes(); poserLigne(null); const R = rangees(), l = t.sous, i = l.indexOf(x), n = x.d ? 1 : finDe(l, x) - i; if (!r.isConnected || i < 0) return;
+        const bloc = R.slice(i, i + n), autres = R.filter(y => !bloc.includes(y)), H = bloc.reduce((a, y) => a + y.offsetHeight, 0); let c = R[0].offsetTop; const haut = autres.map(y => { const a = c; c += y.offsetHeight; return a; });
+        portee = { r, bloc, autres, haut, H, vrai: autres.map(y => y.offsetTop), h0: r.offsetTop, n0: i, v: i, d0: x.d ? 1 : 0, d: x.d ? 1 : 0, sy: $('liste').scrollTop, bas: c, g0: x.d ? mere(x) : null }; bloc.forEach((y, k) => { y.classList.add('portee'); y.classList.toggle('p1', !k); y.classList.toggle('pz', k === n - 1); y.style.setProperty('--k', k ? '26px' : '0px'); }); so.classList.add('porte'); frisson(); range();
+      }, 320); };
+      const suit = p => {
+        if (!portee) { if (Math.hypot(p.clientX - x0, p.clientY - y0) > 9) clearTimeout(attente); return; } if (portee.r !== r) return; const T = portee, L = $('liste'), b = L.getBoundingClientRect();
+        if (p.clientY < b.top + 40) L.scrollTop -= 7; else if (p.clientY > b.bottom - 70) L.scrollTop += 7;
+        const dx = p.clientX - x0, premier = T.haut.length ? T.haut[0] : 0, dy = Math.max(premier - T.h0 - 10, Math.min(T.bas - T.h0 + 10, p.clientY - y0 + L.scrollTop - T.sy)), h = T.h0 + dy, A = T.autres;
+        let v = A.filter((y, k) => T.haut[k] + y.offsetHeight / 2 < h).length, d = T.d0 ? dx < -20 ? 0 : 1 : dx > 20 ? 1 : 0; if (!v) d = 0;
+        if (!d && A[v] && A[v].x.d) { let a = v; while (a && A[a].x.d) a--; let z = v; while (z < A.length && A[z].x.d) z++; const fin = z < A.length ? T.haut[z] : T.bas; v = T.g0 === A[a].x || h > (T.haut[a] + fin) / 2 ? z : a; } // on ne coupe pas une sous-tâche de ce qu'elle contient
+        T.bloc.forEach((y, k) => { y.style.transform = 'translateY(' + dy + 'px)'; const g = (k ? 0 : (d - T.d0) * 26) + 'px'; y.style.left = g; y.style.setProperty('--g', g); y.style.setProperty('--k', k && !d ? '26px' : '0px'); });
+        if (v !== T.v || d !== T.d || !T.pose) { if (T.pose) S.vibre && navigator.vibrate ? navigator.vibrate(6) : 0; T.pose = 1; T.v = v; T.d = d; A.forEach((y, k) => { y.style.transform = 'translateY(' + (T.haut[k] + (k >= v ? T.H : 0) - T.vrai[k]) + 'px)'; }); }
+      };
+      const lacher = e => {
+        clearTimeout(attente); if (!portee || portee.r !== r) return; const T = portee; portee = null; if (e.cancelable && e.type === 'touchend') e.preventDefault(); sourd = Date.now() + 350;
+        const la_ = r.getBoundingClientRect(), change = T.v !== T.n0 || T.d !== T.d0; so.classList.remove('porte'); T.autres.concat(T.bloc).forEach(y => { y.style.transform = y.style.left = ''; y.classList.remove('portee'); });
+        if (change) { const l = T.autres.map(y => y.x), b = T.bloc.map(y => y.x); b.forEach((y, k) => { if (k || T.d) y.d = 1; else delete y.d; }); l.splice(T.v, 0, ...b); t.sous = l; for (const m of l) if (!m.d) { const c = l.slice(l.indexOf(m) + 1, finDe(l, m)); if (c.length) m.f = c.every(y => y.f) ? m.f || Date.now() : 0; } su('etapes'); garderEtapes(); etapes(); }
+        const y = rangees().find(y => y.x === x); if (y && !calme) { const z = y.getBoundingClientRect(), k = rangees().indexOf(y); rangees().slice(k, k + T.bloc.length).forEach(q => q.animate([{ transform: 'translate(' + (q === y ? la_.left - z.left : 0) + 'px,' + (la_.top - z.top) + 'px)' }, { transform: 'none' }], VITE)); }
+      };
+      r.addEventListener('touchstart', e => { if (e.touches.length > 1) return clearTimeout(attente); debut(e.touches[0]); }, { passive: true });
+      r.addEventListener('touchmove', e => { if (portee && e.cancelable) e.preventDefault(); suit(e.touches[0]); }, { passive: false });
+      r.addEventListener('touchend', lacher, { passive: false }); r.addEventListener('touchcancel', lacher); r.addEventListener('contextmenu', e => { if (portee) e.preventDefault(); });
+      r.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; debut(e); const va = z => suit(z), fin = z => { removeEventListener('pointermove', va); removeEventListener('pointerup', fin); const etait = !!portee; lacher(z); if (etait) { const muet = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', muet, true); setTimeout(() => removeEventListener('click', muet, true), 60); } }; addEventListener('pointermove', va); addEventListener('pointerup', fin); });
     }
     re.onclick = e => { if (ouverte) return; e.stopPropagation(); t.dep = !montrees(t); if (!t.dep) delete t.dep; garder(); vue = ''; montrer(); };
 
@@ -737,10 +777,10 @@
     ['dates', () => datees().length > 2, 'ce qui a un jour, dans l’ordre', 'touche le calendrier, en haut à gauche', 'dates'],
     ['plier', () => $('liste').scrollHeight > $('liste').clientHeight + 40 && $('liste').querySelectorAll('.jourtitre').length > 1, 'la liste est longue ?', 'touche un titre pour replier son groupe'],
     ['choisir', () => miennes_().filter(t => !t.fait).length > 6, 'plusieurs d’un coup ?', 'maintiens une tâche, puis touche les autres']];
-  const TOUT_DE_SUITE = { fleche: ['supprimée par erreur ?', 'touche la flèche : elle revient', 'retour'], gris: ['en gris, ce que l’appli suppose', 'touche si c’est faux'] };
+  const TOUT_DE_SUITE = { fleche: ['supprimée par erreur ?', 'touche la flèche : elle revient', 'retour'], gris: ['en gris, ce que l’appli suppose', 'touche si c’est faux'], etapes: ['maintiens une sous-tâche', 'déplace-la, ou décale-la à droite'] };
   const dejaSu = k => (S.vus.su || {})[k] || (S.vus.dits || {})[k] || k === 'deplacer' && S.vus.tenir || k === 'droite' && S.vus.gestes;
   let quand_c;
-  function conseiller(k) { if ((k === 'fleche' ? (S.vus.dits || {}).fleche : dejaSu(k)) || S.taches.some(t => t.tuto)) return; (S.vus.dits ??= {})[k] = 1; garder(); const [a, b, x] = TOUT_DE_SUITE[k]; setTimeout(() => { if (k === 'gris' ? ouverte : !ouverte) dureeGuide(a, b, x, 7000); }, 500); }
+  function conseiller(k) { if ((k === 'fleche' ? (S.vus.dits || {}).fleche : dejaSu(k)) || S.taches.some(t => t.tuto)) return; (S.vus.dits ??= {})[k] = 1; garder(); const [a, b, x] = TOUT_DE_SUITE[k]; setTimeout(() => { if (k === 'fleche' ? !ouverte : ouverte) dureeGuide(a, b, x, 7000); }, 500); }
   function bientot() { clearTimeout(quand_c); quand_c = setTimeout(suggerer, 5000); }
   function suggerer() {
     if (S.taches.some(t => t.tuto) || Date.now() - (S.vus.conseil || 0) < 36e5) return; const c = CONSEILS.find(([k, si]) => !dejaSu(k) && si()); if (!c) return;
@@ -886,7 +926,7 @@
   };
   const demanderHeure = t => { const li = [...$('liste').children].find(x => x.dataset.le == t.le); if (li) li.choisirHeure(); };
   function creer(lu, m, doigt, vu, k) {
-    const t = { mot: Mots.bas(lu.mot), dit: m, q: lu.q, r: lu.r || null, le: Date.now() + k, fait: null }; if (lu.sous) t.sous = lu.sous.map(x => ({ m: Mots.bas(x), f: 0 }));
+    const t = { mot: Mots.bas(lu.mot), dit: m, q: lu.q, r: lu.r || null, le: Date.now() + k, fait: null }; if (lu.sous) t.sous = lu.sous.map((x, k) => ({ m: Mots.bas(x), f: 0, ...(lu.d && lu.d[k] ? { d: 1 } : {}) }));
     S.taches.splice(k, 0, t); if ('rappel' in lu) t.rappel = lu.rappel; if (lu.al) t.al = lu.al; t.depuis = t.le; if (prochain(t, new Date())) { frisson(); }
     if (lu.imp) { t.imp = true; }
     if (lu.tps || lu.nrj) { t.tps = lu.tps || 0; t.nrj = lu.nrj || 0; if (lu.min) t.min = lu.min; }
@@ -955,22 +995,38 @@
     $('source').hidden = true; $('tri').hidden = false;
     $('tri').firstChild.replaceChildren(...lues.map((t, i) => {
       const { x } = t, li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
-      m.textContent = x.lu.mot; if (x.lu.sous) { e.textContent = x.lu.sous.join(', '); m.append(' ', e); } const dit = () => { d.textContent = [x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà dans ta liste' : '', x.lu.q ? Quand.direPreuve(t, n) : '', x.lu.ou, x.lu.imp && 'important'].filter(Boolean).join(', '); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
-      li.classList.toggle('saut', i > 0 && g[i] !== g[i - 1]); const w = document.createElement('div'); w.append(m, d); b.append(w); b.onclick = () => { x.oui = !x.oui; dit(); compte(); }; dit(); li.append(b);
+      m.textContent = Mots.bas(x.lu.mot); (x.lu.sous || []).forEach((y, k) => { const z = document.createElement('span'); z.textContent = Mots.bas(y); if (x.lu.d && x.lu.d[k]) z.className = 'bas_'; e.append(z); });
+      // ce que l'appli a lu en blanc, ce qu'elle suppose en gris. Toucher un gris l'enlève, comme dans la liste
+      const dit = () => {
+        const g = supposer(x.lu), l = [[x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà dans ta liste' : ''], [x.lu.q ? Quand.direPreuve(t, n) : ''], [Quand.direTemps(x.lu) || Quand.direTemps(g), 'tps'], [x.lu.ou || g.ou, 'ou'], [Quand.MOT_N[x.lu.nrj || g.nrj || 0], 'nrj'], [(x.lu.imp || g.imp) && 'important', 'imp']];
+        d.replaceChildren(...l.filter(y => y[0]).map(([y, k]) => { const z = document.createElement('i'); z.textContent = y; if (k && !x.lu[k]) { z.className = 'devine'; z.onclick = c => { c.stopPropagation(); (x.lu.non ??= {})[k] = 1; frisson(); dit(); }; } return z; })); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
+      li.classList.toggle('saut', i > 0 && g[i] !== g[i - 1]); const w = document.createElement('div'); w.append(m, d, e); b.append(w); b.onclick = () => { x.oui = !x.oui; dit(); compte(); }; dit(); li.append(b);
       if (!calme && i < 14) li.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 55, fill: 'backwards', easing: 'ease-out' }); return li;
     })); $('tri').firstChild.scrollTop = 0; compte();
   }
   $('garde').onclick = () => {
     const l = lues.map(t => t.x).filter(x => x.oui); if (!l.length) return; quitter(); S.vus.arrivee = S.vus.liste = 1;
-    const la = l.map((x, k) => creer(x.lu, x.dit, {}, null, k)); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; derniere = null;
+    const la = l.map((x, k) => { const t = creer(x.lu, x.dit, {}, null, k); if (x.lu.non) t.non = { ...x.lu.non }; return t; }); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; derniere = null;
     agi(la.length + (la.length > 1 ? ' ajoutées' : ' ajoutée')); if (la.some(t => prochain(t, new Date()))) autoriser(); if (!S.vus.tuto) apprendre_();
   };
   $('jeter').onclick = () => { if (deTexte) quitter(); else apporter(); };
   $('laisser').onclick = () => { quitter(); S.vus.liste = 1; if (!S.taches.length) S.vus.arrivee = 0; garder(); if (!S.taches.length) { arriver(); } };
+  // Le trait descend en une seconde et l'image défile avec lui. Lue plus vite, il finit sa passe ; plus lentement, il repart.
+  function balayer(f) {
+    let k = -1, vues = 0, fini = false, clos = false, partie, ou = 0; const v = $('vue'), trait = $('feuille').lastChild, PASSE = 1150;
+    return new Promise(oui => {
+      const suite_ = () => { vues = 0; k++; montrerImage(f[k]); partie = 0; }; suite_();
+      const pas = n => {
+        if (clos || $('apporter').hidden) return oui(); if (!partie) partie = n; const x = (n - partie) / PASSE, p = Math.min(1, x), e = p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2;
+        trait.style.top = e * 100 + '%'; v.style.objectPosition = '50% ' + e * 100 + '%'; trait.style.opacity = Math.min(1, x * 8, Math.max(0, (1.12 - x) * 8));
+        if (x >= 1.12) { vues++; if (k < f.length - 1 && (fini || ou > k)) suite_(); else if (fini && k === f.length - 1) return oui(); else partie = n; }
+        requestAnimationFrame(pas);
+      }; requestAnimationFrame(pas); balayer.lue = p => { ou = Math.floor(p * f.length); }; balayer.fin = () => { fini = true; }; balayer.stop = () => { clos = true; };
+    });
+  }
   $('photos').onchange = async () => {
-    const f = [...$('photos').files]; if (!f.length || $('source').classList.contains('lit')) return; const trait = $('feuille').lastChild; let la = -1;
-    const avance = p => { const x = Math.min(p * f.length, f.length - .001), k = Math.floor(x); if (k !== la) { la = k; montrerImage(f[k]); } trait.style.top = (x - k) * 100 + '%'; }; demander('je lis', 'l’image reste dans ton téléphone'); avance(0);
-    try { const t = await Quand.lireImages(f, avance); if (!$('apporter').hidden) verifier(t); } catch (e) { montrerImage(); demander('je n’ai pas pu la lire', 'vérifie ta connexion, puis recommence'); } $('photos').value = '';
+    const f = [...$('photos').files]; if (!f.length || $('source').classList.contains('lit')) return; demander('je lis', 'l’image reste dans ton téléphone'); const passe = balayer(f);
+    try { const t = await Quand.lireImages(f, p => balayer.lue(p)); balayer.fin(); await passe; if (!$('apporter').hidden) verifier(t); } catch (e) { balayer.stop(); await passe; montrerImage(); demander('je n’ai pas pu la lire', 'vérifie ta connexion, puis recommence'); } $('photos').value = '';
   };
   $('autre').onclick = () => apporter();
   $('sauver').onclick = async () => { const n = new Date(), x = await Dehors.fichier('to do now ' + Quand.iso(n) + '.json', Dehors.sauver((S.taches).filter(t => !t.tuto), S.appris), 'application/json'); if (x === 'enregistré' || x === 'copié') { S.sauve = +n; garder(); } if (x) $('sauver').lastChild.textContent = { enregistré: 'fait', copié: 'copié, colle-le dans une note', refusé: 'pas possible ici' }[x]; };

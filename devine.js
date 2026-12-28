@@ -884,10 +884,10 @@ croquettes : - - 1
     return o;
   }
   function deviner(t) {
-    const o = {}, non = t.non || {}; if (!t.mot) return o; const s = plat(t.mot), libre = !(t.sous && t.sous.length), { I, v } = indices(s);
+    const o = {}, non = t.non || {}; if (!t.mot) return o; const s = plat(t.mot), { I, v } = indices(s);
     const mieux = k => { let b = null; for (const x of I[k]) if (!b || x[1] > b[1]) b = x; return b && b[1] >= SEUIL[k] ? b[0] : null; };
-    if (!t.tps && !non.tps && libre) { const x = mieux('tps'); if (x) o.tps = x; }
-    if (!t.nrj && !non.nrj && libre) { const x = mieux('nrj'); if (x) o.nrj = x; }
+    if (!t.tps && !non.tps) { const x = mieux('tps'); if (x) o.tps = x; }
+    if (!t.nrj && !non.nrj) { const x = mieux('nrj'); if (x) o.nrj = x; }
     if (!t.ou && !non.ou) {
       const dit = ICI.filter(x => x[1].test(s));
       if (dit.length === 1 && !(RENTRER.test(s) && dit[0][0] !== 'dehors')) o.ou = dit[0][0];

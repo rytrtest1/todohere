@@ -252,7 +252,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 #fiche .b{fill:var(--encre)}#fiche .g{fill:var(--doux);stroke:var(--doux)}#fiche .s{fill:#444;stroke:#444}#fiche .choix button{display:flex;align-items:center;width:100%;min-height:52px;text-align:left;border-top:1px solid var(--trait);border-bottom:1px solid var(--trait)}
 #fermerf{position:absolute;top:calc(var(--haut) + 6px);right:8px;width:52px;height:48px;display:grid;place-items:center;color:var(--sombre)}#fermerf svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round}#guide span{display:block}#guide span+span{font-size:15px;line-height:22px;margin-top:2px;color:var(--doux)}
 
-/* ce que l'appli suppose : gris. Ce qui a été dit ou touché : blanc */
+/* pendant qu'on écrit, ce que l'appli suppose est gris ; une fois dans la liste, c'est réglé : blanc */
 #moment{grid-template-columns:repeat(3,90px)}@media (max-width:374px){#moment{grid-template-columns:repeat(3,80px)}}
 /* tout à gauche, à part : les jours. Au centre : le temps, le lieu, l'énergie. Tout à droite : important */
 #pour{position:absolute;left:12px;top:0;width:48px;display:grid}#pour span{display:none}#dessus:not(.ecrit,.montre-aussi) #pour{display:none}
@@ -280,7 +280,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* envoi à la voix : le rond se remplit, le temps de se raviser */
 #ok{position:relative}#ok.compte::after{content:'';position:absolute;inset:50% auto auto 50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:conic-gradient(var(--encre) var(--c,0%),#3a3a3a 0);-webkit-mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);animation:compte 3s linear forwards}
 @property --c{syntax:'<percentage>';inherits:false;initial-value:0%}@keyframes compte{to{--c:100%}}
-#liste .dv{display:flex;flex-direction:row;gap:12px;font-size:15px;line-height:20px;color:var(--doux);white-space:nowrap}.dv .devine{color:var(--sombre)}#liste li:not(.cachee) .dv .dit_{color:var(--encre)}#liste .dv .fort{color:var(--encre)}#liste .dv .fort.devine{color:var(--sombre)}#liste .dv .fort{font-weight:600}#liste .ouverte .dv,#liste .dv:empty{display:none}
+#liste .dv{display:flex;flex-direction:row;gap:12px;font-size:15px;line-height:20px;color:var(--doux);white-space:nowrap}#liste li:not(.cachee) .dv .dit_{color:var(--encre)}#liste .dv .fort{color:var(--encre)}#liste .dv .fort{font-weight:600}#liste .ouverte .dv,#liste .dv:empty{display:none}
 #installer{position:absolute;inset:0;z-index:6;background:#000;padding:calc(var(--haut) + 6px) 24px calc(var(--bas) + 18px);display:flex;flex-direction:column;align-items:center;text-align:center;overflow:auto;animation:ouvre .3s cubic-bezier(.32,.72,.2,1)}
 #installer h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.17em;padding-left:.17em;text-transform:uppercase;line-height:44px}
 #logo{flex:none;width:111px;height:109px;margin:clamp(10px,5vh,44px) 0 clamp(16px,4vh,34px);fill:none;stroke:#707070;stroke-width:5.8}#logo path+path{stroke:var(--encre)}

@@ -71,7 +71,7 @@
   const ici = t => !trop(t), accord = t => { if (!(S.lieu || S.tps || S.nrj)) return 0; const g = supposer(t); return (S.lieu && (t.ou || g.ou) === S.lieu ? 10 : 0) + (S.tps ? t.tps || g.tps || 0 : 0) + (S.nrj ? t.nrj || g.nrj || 0 : 0); }; // le lieu connu d'abord, puis ce qui ressemble le plus à ce qu'on a demandé : les longues avant les courtes, les fatigantes avant les faciles
   // ce qu'on a dit peut cacher ; ce que l'appli suppose aussi, tant qu'on ne l'a pas refusé. Refusé une fois, elle ne le suppose plus.
   // « absolument » vaut pour cette fois ; un « ! » posé au doigt vaut pour la prochaine
-  const refuser = (t, o, dit) => { if (t.tuto) { guider('en blanc, c’est toi qui l’as dit', 'en sombre, rien encore'); return; } if (!dit && t !== encours) { su('gris'); if (ouverte) guider(); } for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o) { if (!o[k]) (t.non ??= {})[k] = 1; if (t !== encours && !(k === 'imp' && dit)) choisi_.set(t, (choisi_.get(t) || new Set()).add(k)); } };
+  const refuser = (t, o, dit) => { if (t.tuto) { guider('en blanc, c’est réglé', 'en sombre, rien encore'); return; } if (!dit && t !== encours) { su('gris'); if (ouverte) guider(); } for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o) { if (!o[k]) (t.non ??= {})[k] = 1; if (t !== encours && !(k === 'imp' && dit)) choisi_.set(t, (choisi_.get(t) || new Set()).add(k)); } };
   const partie = t => t.fait && !depart && Date.now() - t.fait > 800; // faite : elle se raye, puis s'en va
   const prochain = (t, now) => { const d = Quand.rappel(t, now); return d && +d > +now ? d : null; };
   // toujours le jour et l'heure : « demain 9 h », « jeudi 18 h »
@@ -110,15 +110,14 @@
       sg.hidden = !voirSon;
        son.style.visibility = voirSon ? '' : 'hidden';
       son.setAttribute('aria-pressed', !!r); son.setAttribute('aria-label', r ? 'couper le rappel' : attend ? 'choisir l’heure du rappel' : 'me le rappeler'); son.classList.toggle('attend', attend);
-      const g = t.fait ? {} : supposer(t), gris = (x, k) => x.classList.toggle('devine', k in g), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; if (!t[k] && g[k]) { t[k] = k === 'ou' ? null : k === 'imp' ? false : 0; refuser(t, { [k]: t[k] }); frisson(); garder(); vue = ''; placer(t, true); return agi(NIET[k]); } choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } x.classList.toggle('devine', k in g); return x; };
-      gris(tp, 'tps'); gris(ou, 'ou'); gris(nr, 'nrj'); gris(im, 'imp');
+      const g = t.fait ? {} : supposer(t), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } return x; };
       // dans la liste, on ne lit que ce qui l'a fait monter
-      dv.replaceChildren(...(t.tuto === 'ex' ? [Quand.direTemps(t), t.ou, Quand.MOT_N[t.nrj]].map(x => { const y = document.createElement('span'); y.textContent = x; return y; }) : t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), ...signesTri(t, g).map(([x, k]) => { const y = bout(x, k); if (t[k]) y.classList.add('dit_'); return y; })].filter(Boolean)));
-      im.innerHTML = FORT; im.append('important'); im.setAttribute('aria-label', t.imp ? 'important' : g.imp ? 'important, supposé' : 'pas important');
-      tp.innerHTML = HORLOGE; tp.append(Quand.direTemps(t) || Quand.direTemps(g) || 'durée'); tp.setAttribute('aria-pressed', !!t.tps); tp.setAttribute('aria-label', 'temps : ' + (Quand.direTemps(t) || 'non précisé'));
-      nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || g.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!t.nrj); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || 0] || 'non précisée'));
-      im.setAttribute('aria-pressed', !!t.imp);
-      ou.innerHTML = REPERE; ou.append(t.ou || g.ou || 'lieu'); ou.setAttribute('aria-pressed', !!t.ou); ou.setAttribute('aria-label', 'où ça se fait : ' + (t.ou || 'partout'));
+      dv.replaceChildren(...(t.tuto === 'ex' ? [Quand.direTemps(t), t.ou, Quand.MOT_N[t.nrj]].map(x => { const y = document.createElement('span'); y.textContent = x; return y; }) : t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), ...signesTri(t, g).map(([x, k]) => { const y = bout(x, k); if (t[k] || g[k]) y.classList.add('dit_'); return y; })].filter(Boolean)));
+      im.innerHTML = FORT; im.append('important'); im.setAttribute('aria-label', t.imp || g.imp ? 'important' : 'pas important');
+      tp.innerHTML = HORLOGE; tp.append(Quand.direTemps(t) || Quand.direTemps(g) || 'durée'); tp.setAttribute('aria-pressed', !!(t.tps || g.tps)); tp.setAttribute('aria-label', 'temps : ' + (Quand.direTemps(t) || Quand.direTemps(g) || 'non précisé'));
+      nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || g.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!(t.nrj || g.nrj)); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || g.nrj || 0] || 'non précisée'));
+      im.setAttribute('aria-pressed', !!(t.imp || g.imp));
+      ou.innerHTML = REPERE; ou.append(t.ou || g.ou || 'lieu'); ou.setAttribute('aria-pressed', !!(t.ou || g.ou)); ou.setAttribute('aria-label', 'où ça se fait : ' + (t.ou || g.ou || 'partout'));
       const regle = t.r || t.rAvant; bo.hidden = !regle;
       if (regle) { bo.innerHTML = BOUCLE; bo.append(t.r ? Quand.direRegle(t.r, t.q && t.q.dit) : 'une seule fois'); bo.setAttribute('aria-pressed', !!t.r); }
       ct.textContent = r ? rappelIci(r, t, n) : attend ? 'rappel : quand ?' : 'rappel'; cl.classList.toggle('oui', !!r); cl.classList.toggle('attend', !r && attend); cb.setAttribute('aria-label', r ? 'couper le rappel' : 'choisir le jour et l’heure du rappel'); cb.setAttribute('aria-pressed', !!r); ct.setAttribute('aria-label', r ? Quand.direRappel(r, n) + ', changer' : 'choisir le jour et l’heure du rappel'); };
@@ -139,7 +138,7 @@
       li.classList.add('ouverte'); li.classList.remove('neuve'); $('liste').classList.add('eteint'); jl.before(so); date(); etapes();
       if (avant) { const L = $('liste'), z = L.scrollTop; for (const x of L.children) if (x !== li) { const y = avant[x.dataset.le] - vraie(x); if (Math.abs(y) > .5) x.animate([{ transform: 'translateY(' + y + 'px)' }, { transform: 'none' }], VITE); } li.animate([{ clipPath: 'inset(0 0 ' + Math.max(0, li.offsetHeight - h0) + 'px 0 round 22px)' }, { clipPath: 'inset(0 0 0 0 round 22px)' }], VITE); }
       amener(li, !calme); // ouverte en bas, elle remonte pour se voir entière
-      if (t.tuto) { ev.style.display = 'none'; guider('en gris, ce que l’appli suppose', 'touche si c’est faux'); } else { if (Object.keys(supposer(t)).length) conseiller('gris'); if (dejaSu('gris') && (t.sous || []).length > 1) conseiller('etapes'); }
+      if (t.tuto) { ev.style.display = 'none'; guider('l’appli a mis court toute seule', 'touche pour changer'); } else { if (Object.keys(supposer(t)).length) conseiller('gris'); if (dejaSu('gris') && (t.sous || []).length > 1) conseiller('etapes'); }
     }
     function fini() { ajouter(); clearTimeout(revient); sousQui = null; jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
 
@@ -235,7 +234,7 @@
     // « chaque lundi » : un toucher, et c'est une seule fois
     bo.onclick = e => { e.stopPropagation(); if (t.r) { t.rAvant = t.r; t.r = null; } else { t.r = t.rAvant; delete t.rAvant; } garder(); date(); };
     // temps et énergie : rien, puis un cran à chaque toucher, puis rien
-    const saute = {}, touche_ = k => { const g = supposer(t), non = !t[k] && g[k]; t[k] = apres_(k, t[k], g[k], saute); if (non && !t.tuto) agi(NIET[k]); };
+    const touche_ = k => { const v = t[k] || supposer(t)[k]; t[k] = k === 'imp' ? !v : k === 'ou' ? suivant(v) : ((v || 0) + 1) % 4; }; // une fois dans la liste, ce que l'appli a deviné vaut comme dit : on passe à la valeur suivante, puis à rien
     tp.onclick = e => { e.stopPropagation(); touche_('tps'); refuser(t, { tps: t.tps }); delete t.min; t.cran = 1; garder(); date(); };
     nr.onclick = e => { e.stopPropagation(); touche_('nrj'); refuser(t, { nrj: t.nrj }); t.cran = 1; garder(); date(); };
     ou.onclick = e => { e.stopPropagation(); touche_('ou'); refuser(t, { ou: t.ou }); t.main = 1; garder(); date(); };
@@ -777,7 +776,7 @@
     ['dates', () => datees().length > 2, 'ce qui a un jour, dans l’ordre', 'touche le calendrier, en haut à gauche', 'dates'],
     ['plier', () => $('liste').scrollHeight > $('liste').clientHeight + 40 && $('liste').querySelectorAll('.jourtitre').length > 1, 'la liste est longue ?', 'touche un titre pour replier son groupe'],
     ['choisir', () => miennes_().filter(t => !t.fait).length > 6, 'plusieurs d’un coup ?', 'maintiens une tâche, puis touche les autres']];
-  const TOUT_DE_SUITE = { fleche: ['supprimée par erreur ?', 'touche la flèche : elle revient', 'retour'], gris: ['en gris, ce que l’appli suppose', 'touche si c’est faux'], etapes: ['maintiens une sous-tâche', 'déplace-la, ou décale-la à droite'] };
+  const TOUT_DE_SUITE = { fleche: ['supprimée par erreur ?', 'touche la flèche : elle revient', 'retour'], gris: ['l’appli a réglé ça toute seule', 'touche pour changer'], etapes: ['maintiens une sous-tâche', 'déplace-la, ou décale-la à droite'] };
   const dejaSu = k => (S.vus.su || {})[k] || (S.vus.dits || {})[k] || k === 'deplacer' && S.vus.tenir || k === 'droite' && S.vus.gestes;
   let quand_c;
   function conseiller(k) { if ((k === 'fleche' ? (S.vus.dits || {}).fleche : dejaSu(k)) || S.taches.some(t => t.tuto)) return; (S.vus.dits ??= {})[k] = 1; garder(); const [a, b, x] = TOUT_DE_SUITE[k]; setTimeout(() => { if (k === 'fleche' ? !ouverte : ouverte) dureeGuide(a, b, x, 7000); }, 500); }
@@ -996,7 +995,7 @@
     $('tri').firstChild.replaceChildren(...lues.map((t, i) => {
       const { x } = t, li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
       m.textContent = Mots.bas(x.lu.mot); (x.lu.sous || []).forEach((y, k) => { const z = document.createElement('span'); z.textContent = Mots.bas(y); if (x.lu.d && x.lu.d[k]) z.className = 'bas_'; e.append(z); });
-      // ce que l'appli a lu en blanc, ce qu'elle suppose en gris. Toucher un gris l'enlève, comme dans la liste
+      // ce que l'appli a lu en blanc, ce qu'elle suppose en gris. Toucher un gris l'enlève, comme dans la bulle. Une fois gardé, c'est réglé
       const dit = () => {
         const g = supposer(x.lu), l = [[x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà dans ta liste' : ''], [x.lu.q ? Quand.direPreuve(t, n) : ''], [Quand.direTemps(x.lu) || Quand.direTemps(g), 'tps'], [x.lu.ou || g.ou, 'ou'], [Quand.MOT_N[x.lu.nrj || g.nrj || 0], 'nrj'], [(x.lu.imp || g.imp) && 'important', 'imp']];
         d.replaceChildren(...l.filter(y => y[0]).map(([y, k]) => { const z = document.createElement('i'); z.textContent = y; if (k && !x.lu[k]) { z.className = 'devine'; z.onclick = c => { c.stopPropagation(); (x.lu.non ??= {})[k] = 1; frisson(); dit(); }; } return z; })); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };

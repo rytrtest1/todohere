@@ -146,18 +146,19 @@
       amener(li, !calme); // ouverte en bas, elle remonte pour se voir entière
       if (t.tuto) { ev.style.display = 'none'; guider('l’appli a mis court toute seule', 'touche pour changer'); } else { if (Object.keys(supposer(t)).length) conseiller('gris'); if (dejaSu('gris') && (t.sous || []).length > 1) conseiller('etapes'); }
     }
-    function fini() { ajouter(); clearTimeout(revient); sousQui = null; jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
+    function fini() { ajouter(); clearTimeout(revient); sousQui = apresQui = null; jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
 
     // ---------- les sous-tâches ----------
-    let champ = null, sousQui = null, revient; // la ligne « ↳ sous-tâche », là dès que la tâche est ouverte. On touche une sous-tâche : elle vient se mettre dessous
+    let champ = null, sousQui = null, apresQui = null, revient; // la ligne « ↳ sous-tâche », là dès que la tâche est ouverte. On touche une sous-tâche : elle vient se mettre dessous (sousQui). Entrée depuis une sous-tâche : elle vient juste après, au même rang (apresQui)
     const finDe = (l, x) => { let k = l.indexOf(x) + 1; while (k < l.length && l[k].d) k++; return k; }, mere = x => { const l = t.sous || []; let k = l.indexOf(x); while (k > 0 && l[k].d) k--; return l[k]; };
     const droit = () => { if (t.sous && t.sous[0] && t.sous[0].d) delete t.sous[0].d; }, rangees = () => [...so.children].filter(y => y.x);
     // la ligne va sous la sous-tâche qu'on touche, puis redescend dès qu'on n'y est plus
-    function poserLigne(x) {
-      if (!champ) return; const n = champ.parentNode; if (x && !(t.sous || []).includes(x)) x = null; if (sousQui === x && n.isConnected) return; sousQui = x; n.classList.toggle('bas_', !!x);
-      const apres = x && rangees().find(y => y.x === t.sous[finDe(t.sous, x) - 1]); if (apres) apres.after(n); else so.append(n); if (!calme) n.animate([{ opacity: 0 }, { opacity: 1 }], VITE);
+    function poserLigne(x, a = null) {
+      if (!champ) return; const n = champ.parentNode, la_ = y => y && (t.sous || []).includes(y) ? y : null; x = la_(x); a = x ? null : la_(a); if (sousQui === x && apresQui === a && n.isConnected) return; sousQui = x; apresQui = a; n.classList.toggle('bas_', !!x || !!a && !!a.d);
+      const q = x || a, apres = q && rangees().find(y => y.x === (q.d ? q : t.sous[finDe(t.sous, q) - 1])); if (apres) apres.after(n); else so.append(n); if (!calme) n.animate([{ opacity: 0 }, { opacity: 1 }], VITE);
     }
-    const quitter = () => { clearTimeout(revient); revient = setTimeout(() => { const a = document.activeElement; if (!la() || !champ || !sousQui || a === champ || a && a.isContentEditable || champ.value.trim()) return; poserLigne(null); }, 320); };
+    const quitter = () => { clearTimeout(revient); revient = setTimeout(() => { const a = document.activeElement; if (!la() || !champ || !sousQui && !apresQui || a === champ || a && a.isContentEditable || champ.value.trim()) return; poserLigne(null); }, 320); };
+    const suivante_ = x => { poserLigne(null, x); champ.focus({ preventScroll: true }); amener(champ.parentNode); }; // une ligne vide juste après, au même rang ; à vide, Entrée remonte d'un rang, puis ferme
     const garderEtapes = () => { if (t.sous && !t.sous.length) delete t.sous; garder(); date(); };
     function etapes(viser) {
       if (!la()) return; const l = t.sous || [];
@@ -166,11 +167,13 @@
       plus.firstChild.onclick = () => champ.focus();
       // une liste collée : une ligne, une sous-tâche
       champ.onpaste = e => { const l = e.clipboardData.getData('text/plain').split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean); if (l.length < 2) return; e.preventDefault(); ajouter(); glisserDans(l); garderEtapes(); etapes(true); };
-      champ.onblur = quitter; champ.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (champ.value.trim()) { ajouter(); etapes(true); } else if (sousQui) { poserLigne(null); champ.focus({ preventScroll: true }); amener(champ.parentNode); } else fermer(); } else if (e.key === 'Escape') { champ.value = ''; fermer(); } };
-      droit(); so.replaceChildren(...l.map(etape), plus); { const x = sousQui; sousQui = null; if (x) poserLigne(x); } if (viser) { champ.focus({ preventScroll: true }); amener(champ.parentNode); }
+      champ.onblur = quitter; champ.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (champ.value.trim()) { ajouter(); etapes(true); } else if (sousQui || apresQui && apresQui.d) suivante_(sousQui || mere(apresQui)); else fermer(); } else if (e.key === 'Escape') { champ.value = ''; fermer(); } };
+      droit(); so.replaceChildren(...l.map(etape), plus); { const x = sousQui, a = apresQui; sousQui = apresQui = null; if (x || a) poserLigne(x, a); } if (viser) { champ.focus({ preventScroll: true }); amener(champ.parentNode); }
     }
     // « œufs, lait et beurre » tapé d'un coup fait trois lignes
-    const glisserDans = l => { const s = t.sous || [], q = sousQui && s.includes(sousQui) ? sousQui : null, n = l.map(m => q ? { m, f: 0, d: 1 } : { m, f: 0 }); if (q) q.f = 0; t.sous = q ? [...s.slice(0, finDe(s, q)), ...n, ...s.slice(finDe(s, q))] : [...s, ...n]; };
+    const glisserDans = l => {
+      const a = apresQui && (t.sous || []).includes(apresQui) ? apresQui : null; if (a) { const n = l.map(m => a.d ? { m, f: 0, d: 1 } : { m, f: 0 }); if (a.d) mere(a).f = 0; t.sous.splice(a.d ? t.sous.indexOf(a) + 1 : finDe(t.sous, a), 0, ...n); apresQui = n[n.length - 1] || a; return; }
+      const s = t.sous || [], q = sousQui && s.includes(sousQui) ? sousQui : null, n = l.map(m => q ? { m, f: 0, d: 1 } : { m, f: 0 }); if (q) q.f = 0; t.sous = q ? [...s.slice(0, finDe(s, q)), ...n, ...s.slice(finDe(s, q))] : [...s, ...n]; };
     function ajouter() {
       const v = champ && champ.value.trim(); if (!v) return; champ.value = '';
       glisserDans(Quand.morceaux(v).map(m => Mots.bas(m.replace(/'/g, '’')))); garderEtapes();
@@ -186,10 +189,10 @@
         // la dernière est faite : la tâche aussi
         if (x.f && t.sous.every(y => y.f)) setTimeout(() => { if (t.fait || !t.sous || !t.sous.every(y => y.f)) return; ajouter(); if (!t.sous.every(y => y.f)) return etapes(); if (t.r && t.r.but) { t.q = Quand.vue(t).q; t.r = null; } if (la()) fermer(); const m = [...$('liste').children].find(y => y.dataset.le == t.le); if (m) m.faire(); else { t.fait = Date.now(); garder(); } }, 700);
       };
-      const jeter = () => { const k = t.sous.indexOf(x); if (k < 0) return; const n = x.d ? 1 : finDe(t.sous, x) - k, partis = t.sous.splice(k, n); if (sousQui === x) sousQui = null; if (!t.sous.length) delete t.sous; garder(); date(); la() ? etapes(!!champ && document.activeElement === champ) : rangees().forEach(y => { if (partis.includes(y.x)) y.remove(); }); agi('supprimé'); };
+      const jeter = () => { const k = t.sous.indexOf(x); if (k < 0) return; const n = x.d ? 1 : finDe(t.sous, x) - k, partis = t.sous.splice(k, n); if (sousQui === x) sousQui = null; if (partis.includes(apresQui)) apresQui = null; if (!t.sous.length) delete t.sous; garder(); date(); la() ? etapes(!!champ && document.activeElement === champ) : rangees().forEach(y => { if (partis.includes(y.x)) y.remove(); }); agi('supprimé'); };
       c.onclick = faire; glisser(r, { libre: () => !p.hasAttribute('contenteditable') && (la() || !ouverte) && !portee, faire, jeter }); porter(r, x, () => la() && !p.hasAttribute('contenteditable'));
-      p.onclick = e => { if (!la()) { if (e) e.stopPropagation(); ouverte ? fermer() : ouvrir(); return; } if (p.hasAttribute('contenteditable')) return; if (champ && champ.value.trim()) { ajouter(); etapes(); const y = rangees().find(y => y.x === x); if (y) y.querySelector('.dit').onclick(); return; } ecrit(); s.textContent = t.mot; poserLigne(mere(x)); p.setAttribute('contenteditable', 'true'); p.autocapitalize = 'none'; p.focus(); const g = document.createRange(), y = getSelection(); g.selectNodeContents(p); g.collapse(false); y.removeAllRanges(); y.addRange(g); };
-      p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (p.hasAttribute('contenteditable')) { p.blur(); poserLigne(null); } else p.onclick(); } };
+      p.onclick = e => { if (!la()) { if (e) e.stopPropagation(); ouverte ? fermer() : ouvrir(); return; } if (p.hasAttribute('contenteditable')) return; if (champ && champ.value.trim()) { ajouter(); etapes(); const y = rangees().find(y => y.x === x); if (y) y.querySelector('.dit').onclick(); return; } ecrit(); s.textContent = t.mot; poserLigne(mere(x)); p.setAttribute('contenteditable', 'true'); p.enterKeyHint = 'next'; p.autocapitalize = 'none'; p.focus(); const g = document.createRange(), y = getSelection(); g.selectNodeContents(p); g.collapse(false); y.removeAllRanges(); y.addRange(g); };
+      p.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!p.hasAttribute('contenteditable')) p.onclick(); else if (p.textContent.trim()) suivante_(x); else { p.blur(); poserLigne(null); } } };
       p.onpaste = s.onpaste; p.onblur = () => { if (!p.hasAttribute('contenteditable')) return; p.removeAttribute('contenteditable'); quitter(); const m = p.textContent.trim().replace(/\s+/g, ' '); if (!m) jeter(); else { x.m = p.textContent = m; garderEtapes(); } };
       return r;
     }

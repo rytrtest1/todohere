@@ -298,7 +298,7 @@ const Quand = (() => {
     const q = { j: j ? j.j : null, h: h ? h.h : j.h || null };
     if (!q.j) { const d = de(iso(now), q.h); q.j = iso(+d < +now - 30 * 6e4 ? plus(now, 1) : now); }
     if (!h && j.dit) { q.dit = j.dit; if (j.ce) q.ce = 1; }
-    if (j && j.avant || h && h.avant || garde) q.avant = 1; else if (j && j.dici && !h) q.dici = 1;
+    if (j && j.avant || h && h.avant || garde) q.avant = 1; else if (j && j.dici && !h) { q.dici = 1; if (!LIMITE.test(n)) q.vague = 1; } // « la semaine prochaine » : une intention ; « d'ici vendredi » : une vraie limite
     if (j && j.du) { if (q.avant) q.j = j.du; else { q.du = j.du; if (j.des) q.des = 1; else if (h) { q.j = j.du; delete q.du; } else q.nom = j.nom; } }
     const mot = propre(propre(s).replace(/[\s,]+(?:et )?(?:c'est|ce sera|ça sera|c'était|disons|plutôt|euh|en fait)$/i, ''));
     return { mot: (mot || rien.mot).replace(/'/g, '’'), q: q, heureSeule: !j, seul: !mot };
@@ -425,6 +425,9 @@ const Quand = (() => {
   // « ce jour-là » (une réunion, une heure précise) ou « jusqu'à ce jour-là » (tout le reste). Dans le doute, faisable avant.
   const RDV = /(?<![\w-])(?:reunion|reu|rdv|rendez-vous|entretien|dentiste|docteur|medecin|ophtalmo|kine|train|avion|bus|vol|concert|mariage|match|examen|partiel|anniv(?:ersaire)?|soiree|fete|poubelles?|poubeles?)(?![\w-])/;
   const AVANT = /^(?:prendre|reprendre|preparer|acheter|racheter|trouver|reserver|annuler|decaler|confirmer|appeler|rappeler|payer|imprimer|chercher|commander|envoyer|cadeau)(?![\w-])/;
+  // une intention passée revient sans date, comme un jour choisi. Les tâches notées avant n'ont que leur phrase pour le dire.
+  const LIMITE = /(?<![\w-])(?:avant|d'ici|d ici|au plus tard|jusqu'a|jusqu'au|dernier delai|maxi(?:mum)?|limite|deadline|echeance|fin)(?![\w-])/;
+  const vague = t => { const q = t.q; if (!q || !q.dici || q.avant || q.h && !q.dit) return false; if (q.vague) return true; const n = sans(t.dit || ''); return /semaine prochaine|cette semaine|dans la semaine|ce mois/.test(n) && !LIMITE.test(n); };
   // Un évènement : une fois son jour passé, il n'est plus à faire. « barbecue chez Yassine dimanche », « kiné mardi 18 h ». Dans le doute, ce n'en est pas un : une chose à faire ne doit jamais disparaître.
   const EV_TETE = "^(?:le |la |l'|les |un |une |mon |ma |notre |grande? |petite? |gros(?:se)? )*", EV_FIN = '(?![\\w-])';
   const EV = new RegExp(EV_TETE + "(?:barbecue|bbq|apero|aperitif|brunch|cremaillere|pique-nique|pot de depart|soiree|fete|raclette|repas (?:chez|avec|de famille)|diner (?!pour)|dejeuner (?!pour)|reunion|reu|visio|visioconference|point (?:avec|d'equipe|hebdo)|brief|rdv|rendez-vous|entretien|audience|conseil de classe|concert|spectacle|festival|theatre|opera|cinema|cine|match|tournoi|course a pied|marathon|messe|mariage|bapteme|communion|enterrement|obseques|anniv(?:ersaire)?|examen|exam|partiel|bac|concours|oral|soutenance|td|tp|conference|seminaire|colloque|formation|vernissage|inauguration|kermesse|carnaval|manif(?:estation)?|assemblee generale|portes ouvertes|week-?end (?:a|chez|avec|en)|vacances|voyage)" + EV_FIN);
@@ -621,5 +624,5 @@ const Quand = (() => {
   }
   const direRappel = (d, now) => { const x = dire({ j: iso(d), h: p2(d.getHours()) + ':' + p2(d.getMinutes()) }, now); return 'rappel ' + (/^\d+ h|^mi/.test(x) ? 'à ' : '') + x; };
   const auto = (t, now) => calcul(t, now, false); // l'ancienne façon, pour ceux qui l'avaient
-  return { evenement, attend, ancien, auto, regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
+  return { vague, evenement, attend, ancien, auto, regler, exact, decaler, preciser, alleger, direTemps, lire, MOT_T, MOT_N, direOu, dire, trier, groupe, reponse, renouveler, direJour, direDate, direDedans, rangee, direTout, direPreuve, direRegle, rappel, direRappel, auJour, fin, auj, iso };
 })();

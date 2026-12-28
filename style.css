@@ -207,7 +207,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 #liste .etape.f path{stroke-dashoffset:0!important}#liste .etape.f .dit{color:var(--sombre)!important;text-decoration-color:var(--sombre)!important}
 #liste .etape .geste{top:11px}#liste .etape .geste.va{left:0}#liste .etape .geste.jette{right:2px}
 /* la date est un réglage comme les autres : gris tant qu'il n'y en a pas */
-#liste .quand .cal{display:none}
+#liste .ouverte .jourligne>.boucle{flex:0 0 100%}#liste .quand .cal{display:none}#liste .quand .rev{width:15px;height:14px;margin-left:9px;flex:none;fill:none;stroke:currentColor}#liste .quand i[hidden]+.rev{margin-left:0}#liste .quand i[hidden]{display:none!important}#liste .quand .rev path{stroke-dasharray:none!important;stroke-dashoffset:0!important;stroke-width:1.5}
 .ouverte .quand,.ouverte .quand[hidden]{display:flex!important;min-height:40px;margin:0}
 #liste .ouverte .quand .cal{display:block;flex:none;width:18px;height:18px;margin-right:8px;stroke:var(--sombre)!important;stroke-width:1.3}#liste .ouverte .quand .cal *{stroke-dasharray:none;stroke-dashoffset:0;stroke-width:inherit}
 #liste .ouverte .quand i{margin:0;color:var(--sombre)!important;box-shadow:none}

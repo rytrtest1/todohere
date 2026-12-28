@@ -73,11 +73,12 @@
   // « absolument » vaut pour cette fois ; un « ! » posé au doigt vaut pour la prochaine
   const refuser = (t, o, dit) => { if (t.tuto) { guider('en blanc, c’est réglé', 'en sombre, rien encore'); return; } if (!dit && t !== encours) { su('gris'); if (ouverte) guider(); } for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o) { if (!o[k]) (t.non ??= {})[k] = 1; if (t !== encours && !(k === 'imp' && dit)) choisi_.set(t, (choisi_.get(t) || new Set()).add(k)); } };
   const partie = t => t.fait && !depart && Date.now() - t.fait > 800; // faite : elle se raye, puis s'en va
-  const prochain = (t, now) => { const d = Quand.rappel(t, now); return d && +d > +now ? d : null; };
+  const prochain = (t, now) => { // celle d'aujourd'hui est passée et la tâche revient : la fois d'après
+    const x = { ...t }; for (let k = 0; k < (t.r ? 3 : 1); k++) { const d = Quand.rappel(x, now); if (d && +d > +now) return d; if (!t.r || !d && !x.al || !x.q || x.fait) return null; if (!d && !(Quand.rappel({ ...x, depuis: 0 }, now))) return null; x.fait = Math.max(+new Date(x.q.j + 'T12:00'), +now); Quand.renouveler(x, new Date(x.fait + JOUR)); } return null; };
   // toujours le jour et l'heure : « demain 9 h », « jeudi 18 h »
   const rappelCourt = (r, n) => Quand.direRappel(r, n).replace(/^rappel (?:à )?/, Quand.iso(r) === Quand.iso(n) ? 'aujourd’hui ' : '');
   // à côté de la date, le rappel ne répète pas ce qu'elle dit : le même jour, l'heure suffit ; au même moment, « à l'heure »
-  const rappelIci = (r, t, n) => { const q = t.q, j = Quand.iso(r), h = DATEH(r).slice(11), v = q && new Date(q.j + 'T12:00'); if (!q || q.du) return rappelCourt(r, n); v.setDate(v.getDate() - 1); return j === q.j ? q.h === h && !q.dit ? 'à l’heure' : direH(h) : j === Quand.iso(v) ? 'la veille ' + direH(h) : rappelCourt(r, n); };
+  const rappelIci = (r, t, n) => { if (t.r && !t.r.hj && t.q && (!t.al || t.r.jours === 1 || t.al.j >= t.q.j)) { const h = DATEH(r).slice(11); return t.q.h === h && !t.q.dit ? 'à l’heure' : direH(h); } const q = t.q, j = Quand.iso(r), h = DATEH(r).slice(11), v = q && new Date(q.j + 'T12:00'); if (!q || q.du) return rappelCourt(r, n); v.setDate(v.getDate() - 1); return j === q.j ? q.h === h && !q.dit ? 'à l’heure' : direH(h) : j === Quand.iso(v) ? 'la veille ' + direH(h) : rappelCourt(r, n); };
   const DATEH = d => Quand.iso(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   // amener une tâche sous les yeux en ne faisant défiler que la liste. scrollIntoView, sur iPhone, emporte toute la page.
   function amener(x, doux) {
@@ -92,7 +93,7 @@
     b.type = 'button'; b.className = 'rond'; b.setAttribute('role', 'checkbox'); b.setAttribute('aria-label', nommer(t));
     b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11.5"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
     d.className = 'mots'; z.className = 'quand'; s.tabIndex = 0; s.setAttribute('role', 'button'); s.textContent = t.mot;
-    sg.className = 'signes'; sg.append(son); son.type = 'button'; son.className = 'son'; son.innerHTML = CLOCHE(''); z.innerHTML = CALENDRIER; z.append(i); cb.type = bo.type = im.type = 'button'; im.className = 'cloche fort'; cl.className = 'cloche rap'; cb.innerHTML = CLOCHE(''); ct.type = 'button'; ct.className = 'quand_'; cl.append(cb, ct); /* la cloche coupe ; le mot ouvre les roues */ bo.className = 'cloche boucle'; jl.className = 'jourligne'; dv.className = 'dv'; jl.append(z, cl, dv, bo); rg.className = 'reglages'; rg.append(tp, ou, nr, im); ev.type = 'button'; ev.className = 'jeter partager'; ev.innerHTML = PART; ev.setAttribute('aria-label', 'envoyer'); /* le même ordre qu'au-dessus de la bulle, puis l'important. Ce qu'on fait de la tâche, l'envoyer ou la jeter, est en haut à droite */ d.append(s, re, so, jl, rg); /* la date, et juste dessous quand ça sonne */ re.type = 'button'; re.className = 'reste'; so.className = 'sous'; jl.after(so); // fermée, les sous-tâches passent sous la date ; ouverte, juste sous le titre
+    sg.className = 'signes'; sg.append(son); son.type = 'button'; son.className = 'son'; son.innerHTML = CLOCHE(''); z.innerHTML = CALENDRIER; z.append(i); z.insertAdjacentHTML('beforeend', BOUCLE.replace('<svg', '<svg class="rev"').replace(/<path class="barre".*?>/, '')); const rv = z.lastChild; cb.type = bo.type = im.type = 'button'; im.className = 'cloche fort'; cl.className = 'cloche rap'; cb.innerHTML = CLOCHE(''); ct.type = 'button'; ct.className = 'quand_'; cl.append(cb, ct); /* la cloche coupe ; le mot ouvre les roues */ bo.className = 'cloche boucle'; jl.className = 'jourligne'; dv.className = 'dv'; jl.append(z, cl, dv, bo); rg.className = 'reglages'; rg.append(tp, ou, nr, im); ev.type = 'button'; ev.className = 'jeter partager'; ev.innerHTML = PART; ev.setAttribute('aria-label', 'envoyer'); /* le même ordre qu'au-dessus de la bulle, puis l'important. Ce qu'on fait de la tâche, l'envoyer ou la jeter, est en haut à droite */ d.append(s, re, so, jl, rg); /* la date, et juste dessous quand ça sonne */ re.type = 'button'; re.className = 'reste'; so.className = 'sous'; jl.after(so); // fermée, les sous-tâches passent sous la date ; ouverte, juste sous le titre
    
     ou.type = 'button'; ou.className = 'cloche ou'; // un seul mot, comme en haut, et le même geste : le toucher passe au suivant
     tp.type = nr.type = 'button'; tp.className = nr.className = 'cloche';
@@ -103,7 +104,7 @@
     const la = () => ouverte && ouverte.t === t;
     const date = () => {
       const n = new Date(), r = prochain(t, n), o = la();
-      i.textContent = t.q ? (o ? Quand.direJour(t, n) : dates && !t.fait ? Quand.direDedans(t) : Quand.direTout(t, n)) : 'date'; z.hidden = !o && (!t.q || !i.textContent); z.classList.toggle('pose', !!t.q); if (o) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.setAttribute('aria-label', (t.q ? i.textContent + ', changer' : 'donner une date')); } else for (const a of ['tabindex', 'role', 'aria-label']) z.removeAttribute(a);
+      i.textContent = t.q ? (o ? Quand.direJour(t, n) : dates && !t.fait ? Quand.direDedans(t) : Quand.direTout(t, n)) : 'date'; { const v = !o && !!t.r && !!t.q && !t.r.fois && !t.fait && !(t.r.fin && t.r.fin < Quand.iso(Quand.auj(n))); rv.style.display = v ? '' : 'none'; z.hidden = !o && (!t.q || !i.textContent && !v); i.hidden = !i.textContent; if (v) z.setAttribute('title', Quand.direRegle(t.r, t.q.dit)); else z.removeAttribute('title'); } z.classList.toggle('pose', !!t.q); if (o) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.setAttribute('aria-label', (t.q ? i.textContent + ', changer' : 'donner une date')); } else for (const a of ['tabindex', 'role', 'aria-label']) z.removeAttribute(a);
       const k = reste(t); re.innerHTML = k ? FLECHE : ''; if (k) { re.append(k); re.setAttribute('aria-label', k + (k > 1 ? ' sous-tâches' : ' sous-tâche')); re.setAttribute('aria-expanded', montrees(t)); } li.classList.toggle('dep', montrees(t));
       // une heure précise : la cloche est là, silencieuse. On la touche pour qu'elle sonne, sans ouvrir la tâche
       const muette = !r && t.q && t.q.h && !t.q.dit && !t.q.avant && new Date(t.q.j + 'T' + t.q.h) > n, attend = Quand.attend(t), voirSon = !t.fait && (r || muette || attend);
@@ -178,7 +179,7 @@
         for (const y of rangees()) { y.classList.toggle('f', !!y.x.f); y.querySelector('.coche').setAttribute('aria-checked', !!y.x.f); } garderEtapes();
         if (!la() && x.f && !t.sous.every(y => y.f)) { agi('fait'); ranger(); }
         // la dernière est faite : la tâche aussi
-        if (x.f && t.sous.every(y => y.f)) setTimeout(() => { if (t.fait || !t.sous || !t.sous.every(y => y.f)) return; ajouter(); if (!t.sous.every(y => y.f)) return etapes(); if (la()) fermer(); const m = [...$('liste').children].find(y => y.dataset.le == t.le); if (m) m.faire(); else { t.fait = Date.now(); garder(); } }, 700);
+        if (x.f && t.sous.every(y => y.f)) setTimeout(() => { if (t.fait || !t.sous || !t.sous.every(y => y.f)) return; ajouter(); if (!t.sous.every(y => y.f)) return etapes(); if (t.r && t.r.but) { t.q = Quand.vue(t).q; t.r = null; } if (la()) fermer(); const m = [...$('liste').children].find(y => y.dataset.le == t.le); if (m) m.faire(); else { t.fait = Date.now(); garder(); } }, 700);
       };
       const jeter = () => { const k = t.sous.indexOf(x); if (k < 0) return; const n = x.d ? 1 : finDe(t.sous, x) - k, partis = t.sous.splice(k, n); if (sousQui === x) sousQui = null; if (!t.sous.length) delete t.sous; garder(); date(); la() ? etapes(!!champ && document.activeElement === champ) : rangees().forEach(y => { if (partis.includes(y.x)) y.remove(); }); agi('supprimé'); };
       c.onclick = faire; glisser(r, { libre: () => !p.hasAttribute('contenteditable') && (la() || !ouverte) && !portee, faire, jeter }); porter(r, x, () => la() && !p.hasAttribute('contenteditable'));
@@ -222,7 +223,7 @@
 
     ev.onclick = async e => { e.stopPropagation(); ecrit(); s.textContent = t.mot; ajouter(); const x = await Dehors.envoyer(t, new Date()); garder(); if (x) annoncer({ envoyé: 'envoyé', copié: 'copié, à coller dans un message', refusé: 'ce téléphone ne laisse pas copier' }[x]); };
     // la cloche : couper le rappel, ou en demander un
-    const choisirHeure = () => { if (!la()) ouvrir(); ecrit(); s.textContent = t.mot; const n_ = new Date(), d_ = DATEH(depart_(t, n_)); reglerQuand({ li, rappel: true, j: d_.slice(0, 10), h: d_.slice(11), sans: prochain(t, n_) && 'sans rappel', fini: (j, h) => { if (!j) return couper(); t.al = { j, h }; t.rappel = true; t.depuis = Date.now(); delete t.fixe; frisson(); garder(); date(); agi('rappel ' + rappelCourt(new Date(j + 'T' + h), new Date())); autoriser(); } }); };
+    const choisirHeure = () => { if (!la()) ouvrir(); ecrit(); s.textContent = t.mot; const n_ = new Date(), d_ = DATEH(depart_(t, n_)); reglerQuand({ li, rappel: true, j: d_.slice(0, 10), h: d_.slice(11), sans: prochain(t, n_) && 'sans rappel', fini: (j, h) => { if (!j) return couper(); t.al = { j, h }; t.rappel = true; t.depuis = Date.now(); delete t.fixe; frisson(); garder(); date(); agi('rappel ' + (t.r ? direH(h) : rappelCourt(new Date(j + 'T' + h), new Date()))); autoriser(); } }); };
     li.choisirHeure = choisirHeure; cl.onclick = e => e.stopPropagation(); ct.onclick = choisirHeure;
     const couper = () => { delete t.al; delete t.fixe; t.rappel = false; garder(); date(); };
     cb.onclick = () => prochain(t, new Date()) ? couper() : choisirHeure();
@@ -232,7 +233,7 @@
       t.rappel = true; t.depuis = +n; if (!prochain(t, n)) { [t.rappel, t.depuis] = avant; return choisirHeure(); } frisson(); autoriser(); garder(); date();
     };
     // « chaque lundi » : un toucher, et c'est une seule fois
-    bo.onclick = e => { e.stopPropagation(); if (t.r) { t.rAvant = t.r; t.r = null; } else { t.r = t.rAvant; delete t.rAvant; } garder(); date(); };
+    bo.onclick = e => { e.stopPropagation(); if (t.r) { t.rAvant = t.r; t.q = Quand.vue(t).q; t.r = null; } else { const b_ = t.rAvant.but, v = b_ && t.q ? Quand.versLe(t.q, t.rAvant, new Date()) : { q: t.q, r: t.rAvant }; if (!v.r) return annoncer('la date est trop proche'); t.q = v.q; t.r = v.r; delete t.rAvant; } garder(); date(); };
     // temps et énergie : rien, puis un cran à chaque toucher, puis rien
     const touche_ = k => { const v = t[k] || supposer(t)[k]; t[k] = k === 'imp' ? !v : k === 'ou' ? suivant(v) : ((v || 0) + 1) % 4; }; // une fois dans la liste, ce que l'appli a deviné vaut comme dit : on passe à la valeur suivante, puis à rien
     tp.onclick = e => { e.stopPropagation(); touche_('tps'); refuser(t, { tps: t.tps }); delete t.min; t.cran = 1; garder(); date(); };
@@ -258,13 +259,13 @@
       if (!s.hasAttribute('contenteditable')) return; s.blur(); s.removeAttribute('contenteditable'); s.setAttribute('role', 'button');
       const m = s.textContent.trim().replace(/\s+/g, ' '); if (!m || m === t.mot) return;
       const co = Quand.couper(m, new Date()), lu = co.length === 1 && co[0].sous ? co[0] : Quand.lire(m, new Date()); t.mot = lu.mot; if (lu.sous) t.sous = [...(t.sous || []), ...lu.sous.map(m => ({ m: Mots.bas(m), f: 0 }))];
-      const avant = t.q; if (lu.q) { t.q = lu.heureSeule && t.q && !lu.r ? { ...lu.q, j: t.q.j } : lu.q; if (lu.r) { t.r = lu.r; delete t.rAvant; } } // « 10 h » ajouté à « lundi » reste lundi
+      const avant = t.q; if (lu.q) { if (t.r && t.r.but && !lu.r) Object.assign(t, Quand.changer(t, lu.heureSeule ? { ...lu.q, j: t.r.but.j } : lu.q)); else { t.q = lu.heureSeule && t.q && !lu.r ? { ...lu.q, j: t.q.j } : lu.q; if (lu.r) { t.r = lu.r; delete t.rAvant; } } } // « 10 h » ajouté à « lundi » reste lundi
       if (lu.tps) { t.tps = lu.tps; t.min = lu.min; } if (lu.nrj) t.nrj = lu.nrj; if ('ou' in lu) t.ou = lu.ou; if ('imp' in lu) t.imp = lu.imp; if ('rappel' in lu) t.rappel = lu.rappel; if (lu.al) t.al = lu.al; else if (lu.q) Quand.decaler(t, avant); if (lu.q || 'rappel' in lu) { t.depuis = Date.now(); delete t.fixe; }
       refuser(t, lu, true); garder(); // un jour écrit en corrigeant compte aussi
     }
 
     // toucher la date, dans la note ou dans la liste : le jour, et l'heure si on veut
-    z.onclick = e => { if (t.fait || !la() && ouverte) return; e.stopPropagation(); if (la()) { ecrit(); s.textContent = t.mot; } const q = t.q; reglerQuand({ li, j: q && (q.du || q.j), h: q && !q.dit ? q.h : '', dit: q && q.dit, sans: q && 'sans date', fini: (j, h) => { poserJour(t, j, h); garder(); date(); if (!la()) { vue = ''; montrer(t); agi(t.q ? Quand.direJour(t, new Date()) : 'sans date'); } } }); };
+    z.onclick = e => { if (t.fait || !la() && ouverte) return; e.stopPropagation(); if (la()) { ecrit(); s.textContent = t.mot; } const q = Quand.vue(t).q; reglerQuand({ li, j: q && (q.du || q.j), h: q && !q.dit ? q.h : '', dit: q && q.dit, sans: q && 'sans date', fini: (j, h) => { poserJour(t, j, h); garder(); date(); if (!la()) { vue = ''; montrer(t); agi(t.q ? Quand.direJour(t, new Date()) : 'sans date'); } } }); };
     // toucher ce qui est écrit sous une tâche : les choix s'écrivent à la même place. Toucher ailleurs, et tout redevient comme avant.
     function choisirIci(k) {
       const g = supposer(t), l = k === 'imp' ? [['garder important', true], ['enlever', false]] : k === 'tps' ? [1, 2, 3].map(x => [Quand.MOT_T[x], x]) : k === 'nrj' ? [1, 2, 3].map(x => [Quand.MOT_N[x], x]) : ['maison', 'travail', 'dehors'].map(x => [x, x]), a = k === 'tps' && t.min ? null : t[k] || g[k];
@@ -329,7 +330,7 @@
   let sourd = 0; // le toucher qui finit un appui long n'est pas un toucher
   // dans le calendrier : par heure, puis comme on les a rangées à la main ce jour-là
   function dansLeJour(l, now) {
-    const G = []; l.forEach(t => { const x = Quand.rangee(t.q, now), k = x.k + x.nom, d = G[G.length - 1]; if (d && d.k === k) d.l.push(t); else G.push({ k, l: [t] }); });
+    const G = []; l.forEach(t => { const x = Quand.rangee(Quand.vue(t).q, now), k = x.k + x.nom, d = G[G.length - 1]; if (d && d.k === k) d.l.push(t); else G.push({ k, l: [t] }); });
     return G.flatMap(({ l }) => { const p = l.filter(t => t.rj != null).sort((a, b) => a.rj - b.rj); if (!p.length) return l; l.forEach((t, i) => { if (t.rj != null) return; p.splice(i ? p.indexOf(l[i - 1]) + 1 : 0, 0, t); }); return p; });
   }
   function tenir(li, t) {
@@ -368,8 +369,8 @@
   }
   // dans le calendrier, la tâche posée sous un autre jour change de jour. L'heure dite reste.
   function auJourDe(t, l) {
-    const n = new Date(), i = l.findIndex(x => x.dataset.le == t.le), k = l.slice(0, i).findLastIndex(x => x.dataset.j), titre = l[k], fin = l.findIndex((x, y) => y > k && x.dataset.j), groupe = l.slice(k + 1, fin < 0 ? l.length : fin).map(x => S.taches.find(z => z.le == x.dataset.le)), change = titre.dataset.j !== (t.q.du || t.q.j) || !!titre.dataset.du !== !!t.q.du;
-    const avant = { q: t.q, al: t.al, rj: t.rj, rang: t.rang, sans: t.sans }, poser = () => { groupe.forEach((x, y) => { x.rj = y; }); garder(); if (change) agi(Quand.direJour(t, n)); };
+    const n = new Date(), i = l.findIndex(x => x.dataset.le == t.le), k = l.slice(0, i).findLastIndex(x => x.dataset.j), titre = l[k], fin = l.findIndex((x, y) => y > k && x.dataset.j), groupe = l.slice(k + 1, fin < 0 ? l.length : fin).map(x => S.taches.find(z => z.le == x.dataset.le)), q_ = Quand.vue(t).q, change = titre.dataset.j !== (q_.du || q_.j) || !!titre.dataset.du !== !!t.q.du;
+    const avant = { q: t.q, r: t.r, al: t.al, rj: t.rj, rang: t.rang, sans: t.sans }, poser = () => { groupe.forEach((x, y) => { x.rj = y; }); garder(); if (change) agi(Quand.direJour(t, n)); };
     if (change) { const v = titre.dataset.du && groupe.find(x => x !== t && x.q.du); if (v) { const a = t.q; t.q = { ...v.q }; Quand.decaler(t, a); t.depuis = +n; delete t.fixe; } else poserJour(t, titre.dataset.j); }
     if (!change || !t.imp) { poser(); vue = ''; montrer(); return; }
     // importante : on demande avant de changer son jour
@@ -447,6 +448,7 @@
   function plier(oui, rien) { if (!roule) return; const R = roule, o = R.o, j = rien ? null : o.rappel && heurePassee() ? roues.cjour[1] : leJour(), h = rien ? undefined : lHeure(); clearTimeout(plusTard); roule = null; $('cadran').hidden = $('voile').hidden = true; $('appli').classList.remove('regle'); if (!calme) for (const x of ['bulle', 'dessus']) $(x).animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { ...VITE, duration: 240 }); if (rien || oui) o.fini(j, o.rappel || h !== (o.h || '') || R.sansH ? h : undefined); if (o.retour) o.retour(); }
   // la date d'une tâche. Même jour, autre heure : « avant vendredi » reste « avant vendredi »
   function poserJour(t, j, h) {
+    if (t.r && t.r.but) { const v = { ...t, q: t.r.but, r: null, al: null }; poserJour(v, j, h); const a = t.q; Object.assign(t, Quand.changer(t, v.q)); Quand.decaler(t, a); delete t.rang; delete t.rj; t.depuis = Date.now(); delete t.fixe; return; }
     const avant = t.q; delete t.rang; delete t.rj; t.q = avant && j === avant.j && !avant.du ? { ...avant } : Quand.auJour(j, avant); if (t.q && h !== undefined) { delete t.q.dit; if (h) t.q.h = h; else t.q.h = null; }
     Quand.decaler(t, avant); if (!t.q) t.sans = 1; t.depuis = Date.now(); delete t.fixe;
   }
@@ -461,6 +463,7 @@
   // rayée une seconde, puis elle s'efface et les autres remontent
   function partir(t, li) {
     if (!t.tuto) agi('fait');
+    if (t.r && t.r.but) { const d = Quand.direTout(t, new Date()); if (/^revient/.test(d)) conseiller('revient', 'elle ' + d); }
     setTimeout(() => { if (t.fait && li.isConnected) li.classList.add('part'); }, calme ? 800 : 620);
     ranger();
   }
@@ -587,7 +590,7 @@
   // Chercher : la bulle devient la recherche. Elle regarde partout, aussi dans les listes, les autres lieux et ce qui a été fait aujourd'hui.
   let cherche = false, garde = '';
   const plat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[’`´]/g, "'").toLowerCase();
-  const trouve = (t, q) => { const s = plat(t.mot + ' ' + (t.sous || []).map(x => x.m).join(' ') + ' ' + (t.ou || '') + ' ' + (t.q ? Quand.direTout(t, new Date()) : '')); return plat(q).split(/\s+/).every(m => s.includes(m)); };
+  const trouve = (t, q) => { const s = plat(t.mot + ' ' + (t.sous || []).map(x => x.m).join(' ') + ' ' + (t.ou || '') + ' ' + (t.q ? Quand.direLong(t, new Date()) + ' ' + Quand.direTout(t, new Date()) : '')); return plat(q).split(/\s+/).every(m => s.includes(m)); };
   function chercher(oui) {
     if (oui === cherche) return; fermer(); dates = false; if (oui) { taire(); garde = mot.value; } cherche = oui; mot.value = oui ? '' : garde; mot.placeholder = oui ? 'chercher' : nomVu; mot.enterKeyHint = oui ? 'search' : 'done'; $('loupe').classList.toggle('choisi', oui); $('loupe').setAttribute('aria-label', oui ? 'arrêter de chercher' : 'chercher'); $('appli').classList.toggle('cherche', oui);
     if (oui) { mot.focus(); } else mot.blur(); pret(); vue = ''; montrer();
@@ -620,15 +623,15 @@
   let lachee = null; // { ou, le } : ce que le doigt vient de poser
   function montrer(neuve) {
     const possible = !dates && !cherche && (S.tps || S.lieu || S.nrj) ? vues_().some(t => ici(t) && !partie(t)) : true; if (possible) replie = false; else if (!depli && !replie && filtrees().length) depli = true; // rien de possible : les cachées s'ouvrent d'elles-mêmes
-    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? dansLeJour(Quand.trier(datees(), now).map(t => [Quand.rangee(t.q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99') ).map(x => x[1]), now) : q ? Quand.trier(miennes_().filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(vues_().filter(t => ici(t) && !partie(t)), now).map((t, i) => [leGroupe(t, now), accord(t), i, t]).sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[2] - b[2]).map(x => x[3]), now); if (depli && !dates && !cherche) l.unshift(...rangCache(Quand.trier(filtrees(), now))); const g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(t.q, now)) : q ? !!t.fait : trop(t) ? 'x' : leGroupe(t, now)); if (tenue) return;
+    signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? dansLeJour(Quand.trier(datees(), now).map(t => [Quand.rangee(Quand.vue(t).q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99') ).map(x => x[1]), now) : q ? Quand.trier(miennes_().filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(vues_().filter(t => ici(t) && !partie(t)), now).map((t, i) => [leGroupe(t, now), accord(t), i, t]).sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[2] - b[2]).map(x => x[3]), now); if (depli && !dates && !cherche) l.unshift(...rangCache(Quand.trier(filtrees(), now))); const g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(Quand.vue(t).q, now)) : q ? !!t.fait : trop(t) ? 'x' : leGroupe(t, now)); if (tenue) return;
     const cle = i => dates ? 'j' + g[i] : 'g' + g[i], titre = i => (dates || !q && !cherche && g[i] !== 'x') && (!i || g[i] !== g[i - 1]); if (neuve) { const i = l.indexOf(neuve); if (i >= 0 && !cherche && plie(cle(i))) plierGroupe(cle(i), false); }
-    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), +prochain(t, now), !!t.imp, t.tps, t.ou, t.nrj, t.non, restes(t), montrees(t), dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
+    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), t.r ? 1 : 0, +prochain(t, now), !!t.imp, t.tps, t.ou, t.nrj, t.non, restes(t), montrees(t), dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
     if (v === vue || ouverte) return; vue = v;
     const pose_ = lachee, ou = pose_ ? pose_.ou : places(); lachee = null;
     let la; $('liste').replaceChildren(...l.flatMap((t, i) => {
       const k = cle(i), ferme = !cherche && g[i] !== 'x' && plie(k), out = []; if (titre(i)) {
         const y = document.createElement('li'), b = document.createElement('button'), n = document.createElement('em'); y.className = 'jourtitre'; y.dataset.le = k; if (dates) { y.dataset.j = t.q.du || t.q.j; if (t.q.du) y.dataset.du = 1; }
-        b.type = 'button'; b.textContent = dates ? Quand.rangee(t.q, now).nom : tri ? 'exemples' : GROUPES[g[i]]; n.textContent = ferme ? g.filter(x => x === g[i]).length : ''; b.append(n); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>'); b.setAttribute('aria-expanded', !ferme);
+        b.type = 'button'; b.textContent = dates ? Quand.rangee(Quand.vue(t).q, now).nom : tri ? 'exemples' : GROUPES[g[i]]; n.textContent = ferme ? g.filter(x => x === g[i]).length : ''; b.append(n); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>'); b.setAttribute('aria-expanded', !ferme);
         b.onclick = e => { e.stopPropagation(); plierGroupe(k); vue = ''; montrer(); su('plier'); }; y.append(b); if (k === 'g0') { const p = document.createElement('button'); p.type = 'button'; p.className = 'passer'; p.textContent = 'passer'; p.onclick = e => { e.stopPropagation(); fermer(); assez(); if (tri) { tri = null; eteindre(); } S.taches = miennes_(); garder(); vue = ''; montrer(); }; y.append(p); } out.push(y); }
       if (ferme) return out; const x = ligne(t, now, t === neuve, !dates && i && g[i] !== g[i - 1] && !titre(i)); if (t === neuve) la = x; out.push(x); return out; })); vide(l.length);
     // chaque tâche glisse de son ancienne place à la nouvelle : on voit où elle part
@@ -656,8 +659,8 @@
   // plusieurs tâches d'un coup : on n'annonce que ce qu'elles ont toutes
   const commun = l => { const o = {}; for (const k of ['ou', 'tps', 'min', 'nrj', 'imp']) if (l.every(x => x[k] && x[k] === l[0][k])) o[k] = l[0][k]; if (l.every(x => x.q && x.q.j === (l[0].q || {}).j && x.q.h === l[0].q.h)) o.q = l[0].q; return o; };
   // ce qui complète la tâche d'avant. « rappel jeudi 18 h » : le moment où ça sonne, sans toucher à sa date
-  const repond = (v, qui, now) => { if (Quand.attend(qui)) { const al = Quand.exact(v, qui.al ? { j: qui.al.j } : qui.q, now); if (al && !al.flou) return { al, rappel: true }; } if (ouverte && ouverte.t === qui) { const p = Quand.preciser(v, qui, now); if (p) return p; } const r = Quand.reponse(v, now) || (/\s/.test(v) ? Quand.preciser(v, qui, now) : null); if (!r || !r.alarme) return r; const al = Quand.exact(r.alarme, qui.q, now); return al && { al, rappel: true }; };
-  const heureDe = al => al && rappelCourt(new Date(al.j + 'T' + al.h), new Date());
+  const repond = (v, qui, now) => { if (Quand.attend(qui)) { const al = Quand.exact(v, qui.al ? { j: qui.al.j } : qui.q, now); if (al && !al.flou) return { al, rappel: true }; } if (ouverte && ouverte.t === qui) { const p = Quand.preciser(v, qui, now); if (p) return p; } const r = Quand.reponse(v, now, qui) || (/\s/.test(v) ? Quand.preciser(v, qui, now) : null); if (!r || !r.alarme) return r; const al = Quand.exact(r.alarme, qui.q, now); return al && { al, rappel: true }; };
+  const heureDe = (al, r) => al && r ? direH(al.h) : al && rappelCourt(new Date(al.j + 'T' + al.h), new Date());
   function pret() {
     fleche();
     if (cherche) { const q = mot.value.trim(), n = q ? miennes_().filter(t => trouve(t, q)).length : 0; $('gris').classList.remove('vu'); encours = null; $('dessus').classList.remove('ecrit'); $('ok').classList.remove('vu'); $('micro').classList.remove('cache'); dire('', q ? n ? n + (n > 1 ? ' trouvées' : ' trouvée') : 'rien trouvé' : ''); return; }
@@ -667,13 +670,13 @@
     // le dernier qui parle a raison : un signe touché, puis « une heure » dit ensuite, c'est une heure
     const vaut = (o, k) => k === 'q' ? o.q && o.q.j + (o.q.h || '') : k === 'tps' ? o.min || o.tps : o[k];
     if (v) { const o = r || lu; for (const k of ['ou', 'tps', 'nrj', 'imp', 'q']) if (k in choix && vaut(o, k) && vaut(o, k) !== dites[k]) { delete choix[k]; if (k === 'tps') delete choix.min; } disait = {}; for (const k of ['ou', 'tps', 'nrj', 'imp', 'q']) disait[k] = vaut(o, k); }
-    if ('q' in choix) { if (r) r = { ...r, q: choix.q, r: null }; else lu = { ...lu, q: choix.q, r: null, sans: 0 }; }
-    encours = v ? { mot: plein || lus.length > 1 ? '' : r ? derniere.mot : lu.mot, sous: r ? derniere.sous : lu.sous, ...(r ? { ou: derniere.ou, tps: derniere.tps, min: (r.tps ? r : derniere).min, nrj: derniere.nrj, imp: derniere.imp } : {}), ...Object.fromEntries(['ou', 'tps', 'min', 'nrj', 'imp'].filter(k => k in (r || lu)).map(k => [k, (r || lu)[k]])), ...choix, q: r ? 'q' in r ? r.q : derniere.q : lu.q } : null;
+    if ('q' in choix) { if (r) r = { ...r, q: choix.q, r: null }; else lu = { ...lu, ...Quand.changer(lu, choix.q, now), sans: 0 }; }
+    encours = v ? { mot: plein || lus.length > 1 ? '' : r ? derniere.mot : lu.mot, sous: r ? derniere.sous : lu.sous, ...(r ? { ou: derniere.ou, tps: derniere.tps, min: (r.tps ? r : derniere).min, nrj: derniere.nrj, imp: derniere.imp } : {}), ...Object.fromEntries(['ou', 'tps', 'min', 'nrj', 'imp'].filter(k => k in (r || lu)).map(k => [k, (r || lu)[k]])), ...choix, q: r ? 'q' in r ? r.q : derniere.q : lu.q, ...(!r && lu.r && lu.r.but && { but: lu.r.but }) } : null;
     if (encours) { encours.non = { ...(r && derniere.non) }; refuser(encours, r || lu); refuser(encours, choix); } moment();
     const futur = r ? { ...derniere, ...('q' in r ? { q: rejoindre(r, derniere), r: regle(r, derniere) } : {}), ...('rappel' in r ? { rappel: r.rappel } : {}), ...('al' in r ? { al: r.al } : {}), ...('imp' in r ? { imp: r.imp } : {}), ...('ou' in r ? { ou: r.ou } : {}), depuis: +now, fixe: 0 } : { mot: lu.mot || '', q: lu.q, r: lu.r, rappel: lu.rappel, al: lu.al, imp: lu.imp }, x = v ? prochain(futur, now) : null, plus = !!x;
-    if (r) dire(choisies ? combien(choisies.size) : derniere.mot, [...('q' in r ? [r.q ? Quand.direPreuve(futur, now) : 'sans date'] : []), ...('imp' in r ? [r.imp ? 'important' : 'pas important'] : []), ...('rappel' in r && !x ? [Quand.attend(futur) ? 'rappel : à quelle heure ?' : r.al ? 'ce moment est déjà passé' : 'sans rappel'] : [])].join(', '), plus, plus && heureDe(r.al));
+    if (r) dire(choisies ? combien(choisies.size) : derniere.mot, [...('q' in r ? [r.q ? Quand.direPreuve(futur, now) : 'sans date'] : []), ...('imp' in r ? [r.imp ? 'important' : 'pas important'] : []), ...('rappel' in r && !x ? [Quand.attend(futur) ? 'rappel : à quelle heure ?' : r.al ? 'ce moment est déjà passé' : 'sans rappel'] : [])].join(', '), plus, plus && heureDe(r.al, futur.r));
     else if (plein) dire(plein.seule ? 'courses' : plein.t.mot, plein.seule ? plein.t.mot + ', ' + plein.quoi.join(', ') : plein.quoi.length ? '+ ' + plein.quoi.join(', ') : 'déjà dedans');
-    else dire('', [lus.length > 1 ? lus.length + ' tâches' : lu.sous && (lu.sous.length > 1 ? lu.sous.length + ' sous-tâches' : 'courses'), lu.q ? Quand.direPreuve(futur, now) : lu.sans && 'sans date', Quand.attend(futur) ? 'rappel : à quelle heure ?' : lu.al && !plus && 'rappel déjà passé'].filter(Boolean).join(', '), plus, plus && heureDe(lu.al));
+    else dire('', [lus.length > 1 ? lus.length + ' tâches' : lu.sous && (lu.sous.length > 1 ? lu.sous.length + ' sous-tâches' : 'courses'), lu.q ? Quand.direPreuve(futur, now) : lu.sans && 'sans date', Quand.attend(futur) ? 'rappel : à quelle heure ?' : lu.al && !plus && 'rappel déjà passé'].filter(Boolean).join(', '), plus, plus && heureDe(lu.al, futur.r));
   }
   // la cloche dit que ça sonnera ; avec le jour et l'heure s'ils ont été choisis à part
   function dire(qui, dit, cloche, quand) {
@@ -681,8 +684,9 @@
     l.firstChild.textContent = qui; l.firstChild.hidden = !qui; l.children[1].textContent = dit;
     if (cloche) { const c = document.createElement('em'); c.innerHTML = CLOCHE(''); l.children[1].append(dit ? ' ' : '', c); if (quand) l.children[1].append(' ' + quand); }
   }
-  const regle = (r, t) => r.r || (r.heureSeule ? t.r : null); // « non, vendredi » : ce vendredi-là, une seule fois
-  const rejoindre = (r, t) => r.heureSeule && !r.r && t.q ? { ...r.q, j: t.q.j } : r.q;
+  const visee = (r, t) => !r.r && t.r && t.r.but && r.q ? Quand.changer(t, r.heureSeule ? { ...r.q, j: t.r.but.j } : r.q) : null; // elle revient jusqu'à une date : c'est cette date qu'on change
+  const regle = (r, t) => { const v = visee(r, t); return v ? v.r : r.r || (r.heureSeule ? t.r : null); }; // « non, vendredi » : ce vendredi-là, une seule fois
+  const rejoindre = (r, t) => visee(r, t) ? visee(r, t).q : r.heureSeule && !r.r && t.q ? { ...r.q, j: t.q.j } : r.q;
 
   // Le micro. Dans l'appli Claude sur iPhone, une page n'a pas droit au micro : celui du clavier est le seul, on ouvre donc le clavier.
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition, invite = () => { if (/iP(hone|ad|od)|Android/.test(navigator.userAgent)) mot.placeholder = 'touche le micro du clavier'; mot.focus(); setTimeout(() => { mot.placeholder = nomVu; }, 5000); };
@@ -776,10 +780,10 @@
     ['dates', () => datees().length > 2, 'ce qui a un jour, dans l’ordre', 'touche le calendrier, en haut à gauche', 'dates'],
     ['plier', () => $('liste').scrollHeight > $('liste').clientHeight + 40 && $('liste').querySelectorAll('.jourtitre').length > 1, 'la liste est longue ?', 'touche un titre pour replier son groupe'],
     ['choisir', () => miennes_().filter(t => !t.fait).length > 6, 'plusieurs d’un coup ?', 'maintiens une tâche, puis touche les autres']];
-  const TOUT_DE_SUITE = { fleche: ['supprimée par erreur ?', 'touche la flèche : elle revient', 'retour'], gris: ['l’appli a réglé ça toute seule', 'touche pour changer'], etapes: ['maintiens une sous-tâche', 'déplace-la, ou décale-la à droite'] };
+  const TOUT_DE_SUITE = { revient: ['', 'finie pour de bon : glisse à gauche'], fleche: ['supprimée par erreur ?', 'touche la flèche : elle revient', 'retour'], gris: ['l’appli a réglé ça toute seule', 'touche pour changer'], etapes: ['maintiens une sous-tâche', 'déplace-la, ou décale-la à droite'] };
   const dejaSu = k => (S.vus.su || {})[k] || (S.vus.dits || {})[k] || k === 'deplacer' && S.vus.tenir || k === 'droite' && S.vus.gestes;
   let quand_c;
-  function conseiller(k) { if ((k === 'fleche' ? (S.vus.dits || {}).fleche : dejaSu(k)) || S.taches.some(t => t.tuto)) return; (S.vus.dits ??= {})[k] = 1; garder(); const [a, b, x] = TOUT_DE_SUITE[k]; setTimeout(() => { if (k === 'fleche' ? !ouverte : ouverte) dureeGuide(a, b, x, 7000); }, 500); }
+  function conseiller(k, dit) { if ((k === 'fleche' ? (S.vus.dits || {}).fleche : dejaSu(k)) || S.taches.some(t => t.tuto)) return; (S.vus.dits ??= {})[k] = 1; garder(); const [a_, b, x] = TOUT_DE_SUITE[k], a = dit || a_; setTimeout(() => { if (k === 'fleche' || dit ? !ouverte : ouverte) dureeGuide(a, b, x, 7000); }, 500); }
   function bientot() { clearTimeout(quand_c); quand_c = setTimeout(suggerer, 5000); }
   function suggerer() {
     if (S.taches.some(t => t.tuto) || Date.now() - (S.vus.conseil || 0) < 36e5) return; const c = CONSEILS.find(([k, si]) => !dejaSu(k) && si()); if (!c) return;
@@ -840,9 +844,9 @@
   function aVenir() {
     const n = new Date(), l = [];
     for (const t of S.taches) {
-      if (t.fait) continue; if (t.encore > +n) l.push({ at: t.encore, t });
-      const x = JSON.parse(JSON.stringify(t)); // ce qui revient : les prochaines fois aussi, même si l'appli reste fermée
-      for (let k = 0, v = n; k < (t.r ? 40 : 1) && l.length < 250; k++) { const d = prochain(x, v); if (d && +d - n < 60 * JOUR) l.push({ at: +d, t }); if (!t.r || !x.q) break; const j = new Date(x.q.j + 'T12:00'); x.fait = Math.max(+j, +v); Quand.renouveler(x, new Date(x.fait + JOUR)); if (x.fait) break; v = d ? new Date(Math.max(+v, +d)) : v; if (+new Date(x.q.j + 'T12:00') - n > 60 * JOUR) break; }
+      if (t.fait && !t.r) continue; if (!t.fait && t.encore > +n) l.push({ at: t.encore, t });
+      const x = JSON.parse(JSON.stringify(t)); if (x.fait) { Quand.renouveler(x, new Date(Math.max(+n, x.fait) + JOUR)); if (x.fait) continue; } /* cochée aujourd'hui, elle sonnera demain */ // ce qui revient : les prochaines fois aussi, même si l'appli reste fermée
+      for (let k = 0, v = n; k < (t.r ? 40 : 1) && l.length < 250; k++) { const d_ = Quand.rappel(x, v), d = d_ && +d_ > +v ? d_ : null; if (d && +d - n < 60 * JOUR) l.push({ at: +d, t }); if (!t.r || !x.q) break; const j = new Date(x.q.j + 'T12:00'); x.fait = Math.max(+j, +v); Quand.renouveler(x, new Date(x.fait + JOUR)); if (x.fait) break; v = d ? new Date(Math.max(+v, +d)) : v; if (+new Date(x.q.j + 'T12:00') - n > 60 * JOUR) break; }
     }
     return l.sort((a, b) => a.at - b.at).slice(0, 250).map(({ at, t }) => ({ at, le: t.le, titre: t.mot, corps: restes(t) || (t.ou ? Quand.direOu(t.ou) : '') }));
   }
@@ -895,7 +899,7 @@
     const qui = derniere, r = qui && !qui.fait && S.taches.includes(qui) ? repond(m, qui, new Date()) : null;
     if (r) {
       const doigt = { ...choix }, un = qui => {
-      const avant = qui.q; if ('q' in r) { qui.r = regle(r, qui); if (r.q) qui.q = rejoindre(r, qui); else { qui.q = null; qui.sans = 1; } }
+      const avant = qui.q; if ('q' in r) { const g_ = r.q && regle(r, qui), q_ = r.q && rejoindre(r, qui); qui.r = g_ || null; if (r.q) qui.q = q_; else { qui.q = null; qui.sans = 1; } }
       if (r.tps) { qui.tps = r.tps; qui.min = r.min; } if (r.nrj) qui.nrj = r.nrj; if ('ou' in r) { qui.ou = r.ou; } if ('imp' in r) qui.imp = r.imp; if ('rappel' in r) qui.rappel = r.rappel; if (r.al) qui.al = r.al; else if (r.q) Quand.decaler(qui, avant); if ('q' in r || 'rappel' in r) qui.depuis = Date.now(); delete qui.fixe; if (prochain(qui, new Date())) { frisson(); if ('q' in r || 'rappel' in r) autoriser(); }
       refuser(qui, r, true); if (Object.keys(doigt).length) { Object.assign(qui, doigt); refuser(qui, doigt); if ('q' in doigt) { qui.r = null; Quand.decaler(qui, avant); } }
       };
@@ -930,7 +934,7 @@
     if (lu.imp) { t.imp = true; }
     if (lu.tps || lu.nrj) { t.tps = lu.tps || 0; t.nrj = lu.nrj || 0; if (lu.min) t.min = lu.min; }
     if (lu.ou) { t.ou = lu.ou; }
-    refuser(t, lu, true); if (Object.keys(doigt).length) { Object.assign(t, doigt); refuser(t, doigt); if ('q' in doigt) { t.r = null; if (!t.q) t.sans = 1; } } // désigné au doigt : c'est lui qui a raison
+    refuser(t, lu, true); if (Object.keys(doigt).length) { Object.assign(t, doigt); refuser(t, doigt); if ('q' in doigt) { t.q = lu.q; Object.assign(t, Quand.changer(t, doigt.q)); if (!t.q) t.sans = 1; } } // désigné au doigt : c'est lui qui a raison
    
     if (lu.sans) t.sans = 1; 
     return t;
@@ -963,7 +967,7 @@
   };
   // le jour, en écrivant ou pour toutes celles qu'on a choisies
   function jourDuBas() {
-    if (encours) { const q = encours.q; reglerQuand({ j: q && (q.du || q.j), h: q && !q.dit ? q.h : '', dit: q && q.dit, sans: q && 'sans date', fini: (j, h) => { pas_(); salve = 0; const x = { q }; poserJour(x, j, h); dites.q = disait.q; choix.q = x.q; pret(); }, retour: () => mot.focus() }); return; }
+    if (encours) { const q = encours.but || encours.q; reglerQuand({ j: q && (q.du || q.j), h: q && !q.dit ? q.h : '', dit: q && q.dit, sans: q && 'sans date', fini: (j, h) => { pas_(); salve = 0; const x = { q }; poserJour(x, j, h); dites.q = disait.q; choix.q = x.q; pret(); }, retour: () => mot.focus() }); return; }
     const l = lesChoisies(), q = communes().q, h = l.every(t => t.q && !t.q.dit && t.q.h === l[0].q.h) ? l[0].q.h : '';
     reglerQuand({ j: q && (q.du || q.j), h, sans: l.some(t => t.q) && 'sans date', fini: (j, h) => surToutes(p => (p ? 'choisies : ' : '') + (j ? Quand.direJour({ q: { j, h: h || null } }, new Date()) : 'sans date'), t => poserJour(t, j, h)) });
   }

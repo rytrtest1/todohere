@@ -12,6 +12,9 @@
   const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
   const jour = t => Quand.iso(Quand.auj(new Date(t)));
 
+  // Ce qui a quitté la liste se garde trente jours : fait (k 'f') ou supprimé (k 's'), une ligne par tâche. Tout reste dans ce téléphone.
+  const copie = t => JSON.parse(JSON.stringify(t));
+  function noter_(t, k, le = Date.now()) { if (t.tuto) return; const x = copie(t), l = (S.parties ??= []).filter(p => !(p.t.le === t.le && p.k === k) && le - p.le < 30 * JOUR); l.push({ k, le, t: x }); S.parties = l.slice(-200); }
   // une chose cochée reste barrée jusqu'à la fin de la journée, puis s'en va
   // tout en minuscules, sauf les noms propres. Corrigé à la main ensuite, un mot garde ce qu'on lui a donné.
   const menue = t => { t.mot = Mots.bas(t.mot); if (t.sous) t.sous.forEach(x => { x.m = Mots.bas(x.m); }); };
@@ -21,7 +24,8 @@
     Quand.regler({ matin: String(S.matin).padStart(2, '0') + ':00' });
     const j = jour(Date.now());
     if ((S.lieu || S.tps || S.nrj) && S.vu && jour(S.vu) !== j) { eteindre(); } // un nouveau jour commence sur la liste entière
-    const n = new Date(); S.taches.forEach(t => Quand.renouveler(t, n)); // ce qui revient revient, avant de ranger le reste
+    const n = new Date(), cochees = S.taches.filter(t => t.fait && !t.tuto).map(copie); if (S.parties) S.parties = S.parties.filter(p => +n - p.le < 30 * JOUR);
+    S.taches.forEach(t => Quand.renouveler(t, n)); // ce qui revient revient, avant de ranger le reste
     // ce qui sonnait de soi-même avant que la cloche ne se taise continue de sonner
     if (!S.vus.silence) { S.vus.silence = 1; for (const t of S.taches) if (!t.fait && t.rappel === undefined && !t.al && Quand.auto(t, n) && (t.r || +Quand.auto(t, n) > +n)) t.rappel = true; }
     if (!S.vus.bas) { S.vus.bas = 1; S.taches.forEach(menue); }
@@ -35,6 +39,7 @@
     // un jour choisi puis passé : la chose revient sans date, sans reproche. Une limite, une heure précise, un rappel ou l'important restent en haut.
     for (const t of S.taches) if (!t.fait && t.q && !t.r && t.q.j < j && !t.q.avant && (!t.q.dici || Quand.vague(t)) && !(t.q.h && !t.q.dit) && !t.rappel && !t.al && !t.imp && !supposer(t).imp) { t.eu = t.q.j; t.q = null; delete t.rang; delete t.fixe; }
     S.taches = S.taches.filter(t => !t.fait || jour(t.fait) === j);
+    for (const c of cochees) if (!S.taches.some(t => t.le === c.le && t.fait)) noter_(c, 'f', c.fait);
     garder();
   }
 
@@ -395,7 +400,7 @@
   }
   $('liste').addEventListener('click', e => { if (Date.now() < sourd) { sourd = 0; e.stopPropagation(); e.preventDefault(); return; } if (!choisies) return; e.stopPropagation(); e.preventDefault(); const li = e.target.closest('#liste>li'), t = li && S.taches.find(x => x.le == li.dataset.le); if (t && !t.fait) choisir(t); }, true);
   $('faites_').onclick = e => { e.stopPropagation(); surToutes(p => p ? 'faites' : 'fait', t => { t.fait = Date.now() - 1000; }, true); };
-  $('jeter_').onclick = e => { e.stopPropagation(); surToutes(p => p ? 'supprimées' : 'supprimé', t => { S.taches = S.taches.filter(x => x !== t); }, true); };
+  $('jeter_').onclick = e => { e.stopPropagation(); surToutes(p => p ? 'supprimées' : 'supprimé', t => { noter_(t, 's'); S.taches = S.taches.filter(x => x !== t); }, true); };
   // ---------- le jour et l'heure d'un rappel ----------
   // Comme l'alarme du téléphone : deux roues, et la date au-dessus, déjà sur le jour où la chose se fait. Rien n'est posé avant le ✓.
   let roule = null; // { fini, touche }
@@ -501,7 +506,7 @@
   function agi(quoi, phrase) { const p = pile[pile.length - 1]; if (p && Date.now() - p.quand < 900) { p.quoi = quoi; p.phrase = phrase; } $('retour').setAttribute('aria-label', 'annuler : ' + quoi); annoncer(quoi, 2600); }
   function aller(p, vers, dit) {
     const la = ouverte && ouverte.t.le; if (ouverte) fermer(); if (jetee) oublier(); if (!p()) return; const x = p(true); vers.push({ ...x, j: dernier.j, a: dernier.a, quand: Date.now() });
-    S.taches = [...S.taches.filter(t => t.tuto), ...JSON.parse(x.j).filter(t => !t.tuto)]; S.appris = JSON.parse(x.a); choisi_.clear(); dernier = etat(); derniere = null; if (choisies) { choisies = new Set([...choisies].filter(x => S.taches.some(t => t.le === x && !t.fait))); if (!choisies.size) delaisser(); else derniere = lesChoisies()[0]; }
+    const avant_ = miennes_(); S.taches = [...S.taches.filter(t => t.tuto), ...JSON.parse(x.j).filter(t => !t.tuto)]; S.appris = JSON.parse(x.a); choisi_.clear(); { const la_ = new Set(S.taches.map(t => t.le)); if (S.parties) S.parties = S.parties.filter(p => p.k !== 's' || !la_.has(p.t.le)); if (vers === pile && /supprim/.test(x.quoi || '')) for (const t of avant_) if (!la_.has(t.le)) noter_(t, 's'); if (vers === avenir && x.quoi === 'remise') for (const t of avant_) if (!la_.has(t.le)) noter_(t, remises_.get(t.le) || 's'); } dernier = etat(); derniere = null; if (choisies) { choisies = new Set([...choisies].filter(x => S.taches.some(t => t.le === x && !t.fait))); if (!choisies.size) delaisser(); else derniere = lesChoisies()[0]; }
     if (vers === avenir) { if (rendue && mot.value === rendue) mot.value = S.brouillon = ''; if (x.phrase && !mot.value.trim() && Date.now() - x.quand < 2e4) mot.value = S.brouillon = rendue = x.phrase; } else if (x.phrase && mot.value.trim() === x.phrase) mot.value = S.brouillon = '';
     garder(); vue = ''; montrer(); pret(); clearTimeout(vive); $('retour').classList.remove('vif'); fleche(); frisson(); annoncer(dit + (x.quoi ? ' : ' + x.quoi : ''), 2200);
     if (la) { const li = [...$('liste').children].find(x => x.dataset.le == la); if (li && li.ouvrir) li.ouvrir(); }
@@ -529,7 +534,7 @@
     b.oncontextmenu = e => e.preventDefault(); b.onclick = e => { e.stopPropagation(); if (Date.now() - fait < 700) return; if (b.classList.contains('vide')) { if (devant()) annoncer('maintenir, revenir en avant'); } else revenir(); }; }
   function supprimer(t) {
     if (!S.taches.includes(t)) return; if (ouverte && ouverte.t === t) fermer();
-    const place = S.taches.indexOf(t); S.taches = S.taches.filter(x => x !== t); if (derniere === t) derniere = null; S.vus.gestes = 1; garder(); vue = ''; montrer();
+    const place = S.taches.indexOf(t); noter_(t, 's'); S.taches = S.taches.filter(x => x !== t); if (derniere === t) derniere = null; S.vus.gestes = 1; garder(); vue = ''; montrer();
     if (t.tuto) { if (t.tuto !== 'fleche' && t.tuto !== 'revenue') partie_ = { t, quand: Date.now() }; fleche(); return; } agi('supprimé'); conseiller('fleche');
   }
   function oublier() { clearTimeout(oubli); jetee = null; $('annuler').hidden = true; }
@@ -690,18 +695,49 @@
 
   // Le micro. Dans l'appli Claude sur iPhone, une page n'a pas droit au micro : celui du clavier est le seul, on ouvre donc le clavier.
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition, invite = () => { if (/iP(hone|ad|od)|Android/.test(navigator.userAgent)) mot.placeholder = 'touche le micro du clavier'; mot.focus(); setTimeout(() => { mot.placeholder = nomVu; }, 5000); };
-  let muet = !Reco || /iP(hone|ad|od)/.test(navigator.userAgent) && !/Version\//.test(navigator.userAgent), nomVu = 'écris ou parle';
+  // l'appli Claude et d'autres applis montrent des pages sans micro : on le reconnaît à l'absence de « Version/ ». Posée sur l'écran d'accueil, l'appli tente sa chance : selon l'iPhone, ça marche ou non, et on retient la réponse pour cette version-là.
+  const PHONE = /iP(hone|ad|od)/.test(navigator.userAgent), IOS = (/OS (\d+_\d+)/.exec(navigator.userAgent) || [])[1] || '1', posee = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches, ailleurs = !Reco || PHONE && !/Version\//.test(navigator.userAgent) && !navigator.standalone;
+  let muet = ailleurs || PHONE && S.sourd === IOS, nomVu = 'écris ou parle', bloque = false;
+  try { navigator.permissions.query({ name: 'microphone' }).then(p => { const v = () => { bloque = p.state === 'denied'; if (p.state === 'granted' && S.micro === 'non') S.micro = 'oui'; if (!$('mesure').hidden) reglages(); }; v(); p.onchange = v; }, () => {}); } catch (e) {}
+  const etatVoix = () => ailleurs || PHONE && S.sourd === IOS ? 'pas ici' : S.micro === 'oui' && !bloque ? 'oui' : S.micro === 'non' || bloque ? 'refusé' : 'non';
+  // où le redonner, quand le téléphone ne pose plus la question
+  const COMMENT = () => PHONE ? posee ? ['ferme l’appli et rouvre-la', 'le téléphone te redemandera'] : ['à gauche de l’adresse : réglages du site', 'puis micro : autoriser'] : /Android/.test(navigator.userAgent) ? posee ? ['maintiens l’icône de l’appli : infos', 'puis autorisations : micro'] : ['touche le signe à gauche de l’adresse', 'puis autorisations : micro'] : ['clique à gauche de l’adresse', 'puis micro : autoriser'];
+  const accepte = () => { if (S.micro !== 'oui' || S.sourd) { S.micro = 'oui'; delete S.sourd; garder(); } bloque = false; };
+  const sansVoix = () => { muet = true; if (PHONE) { S.sourd = IOS; garder(); } };
+  /** Une écoute. Le téléphone demande l'autorisation la première fois, et la redemande tant qu'il le permet. fin(r) : 'fini', 'refusé' (la personne vient de dire non), 'bloqué' (il n'a rien demandé), 'sourd' (pas de voix ici), 'lent' (rien n'est venu), 'laissé' (on a retouché le micro tout de suite). */
+  function ecouter(regler, debut, fin) {
+    let r, parti = false, clos = false, mal = ''; const t0 = Date.now(); try { r = new Reco(); } catch (_) { fin('sourd'); return null; }
+    r.lang = 'fr-FR'; r.interimResults = true; r.continuous = !/Android/.test(navigator.userAgent); if (regler) regler(r);
+    const va = () => { if (!parti && !clos) { parti = true; accepte(); debut(r); } }, finir = x => { if (clos) return; clos = true; clearTimeout(patience); fin(x); };
+    r.onstart = () => { if (!PHONE) va(); else setTimeout(() => { if (!mal) va(); }, 250); }; r.onaudiostart = va; // sur iPhone, il peut dire « parti » juste avant de refuser
+    r.onerror = x => { mal = x.error; if (x.error === 'not-allowed') { S.micro = 'non'; garder(); } };
+    r.onend = () => finir(mal === 'not-allowed' ? Date.now() - t0 > 700 ? 'refusé' : 'bloqué' : mal === 'service-not-allowed' || mal === 'language-not-supported' || !parti && !r.voulu ? 'sourd' : 'fini');
+    // la question du téléphone peut rester affichée longtemps : on attend la réponse. Sans question, quatre secondes suffisent
+    const patience = setTimeout(() => { if (parti || clos) return; try { r.abort(); } catch (_) {} finir('lent'); }, S.micro === 'oui' && !PHONE ? 4000 : 20000);
+    r.assez = () => { r.voulu = true; try { r.stop(); } catch (_) {} if (!parti) { try { r.abort(); } catch (_) {} finir(Date.now() - t0 > 3000 ? 'lent' : 'laissé'); } };
+    r.oublier = () => { clos = true; clearTimeout(patience); };
+    try { r.start(); } catch (_) { finir('sourd'); return null; } return r;
+  }
   $('micro').onclick = e => {
-    e.stopPropagation(); if (ecoute) { ecoute.stop(); return; } if (cherche) fermer(); concerner(); if (muet) return invite();
-    let r, avant = mot.value.trim(), dits = 0, jetes = 0; try { r = new Reco(); } catch (_) { muet = true; return invite(); }
-    r.lang = 'fr-FR'; r.interimResults = true; r.continuous = !/Android/.test(navigator.userAgent); r.onspeechstart = () => decompter(false);
-    r.reprendre = () => { avant = mot.value.trim(); jetes = dits; }; // la flèche pendant qu'on parle : on oublie ces mots-là, et on écoute la suite
-    r.onresult = x => { const l = Array.from(x.results).map(y => y[0].transcript).join(' ').trim().split(/\s+/); dits = l.length; if (dits <= jetes && jetes) return; mot.value = (avant + ' ' + l.slice(jetes).join(' ')).trim(); mot.oninput(); if (r.continuous) decompter(true); }; // chaque mot remet le compte à zéro
-    r.onerror = x => { if (x.error !== 'no-speech' && x.error !== 'aborted') muet = true; };
-    r.onend = () => { ecoute = null; $('micro').classList.remove('ecoute'); mot.placeholder = nomVu; pret(); if (muet) invite(); else decompter(true); }; // le temps de relire, puis ça part
-    ecoute = r; $('micro').classList.add('ecoute'); mot.placeholder = 'parle'; let parti = false; r.onstart = () => { parti = true; };
-    try { r.start(); setTimeout(() => { if (!parti && ecoute === r) { muet = true; r.onend(); try { r.abort(); } catch (_) {} } }, 4000); } catch (_) { muet = true; r.onend(); }
+    e.stopPropagation(); if (ecoute) { ecoute.assez(); return; } if (cherche) fermer(); concerner(); if (muet) return invite();
+    let avant = mot.value.trim(), dits = 0, jetes = 0;
+    mot.placeholder = 'un instant'; $('micro').classList.add('ecoute');
+    const x_ = ecouter(r => {
+      r.onspeechstart = () => decompter(false);
+      r.reprendre = () => { avant = mot.value.trim(); jetes = dits; }; // la flèche pendant qu'on parle : on oublie ces mots-là, et on écoute la suite
+      r.onresult = x => { r.onaudiostart(); const l = Array.from(x.results).map(y => y[0].transcript).join(' ').trim().split(/\s+/); dits = l.length; if (dits <= jetes && jetes) return; mot.value = (avant + ' ' + l.slice(jetes).join(' ')).trim(); mot.oninput(); if (r.continuous) decompter(true); }; // chaque mot remet le compte à zéro
+    }, () => { mot.placeholder = 'parle'; }, quoi => {
+      ecoute = null; $('micro').classList.remove('ecoute'); mot.placeholder = nomVu; pret(); if (quoi === 'fini') return decompter(true); // le temps de relire, puis ça part
+      if (quoi === 'laissé') return; if (quoi === 'lent') { muet = true; return invite(); } if (quoi === 'sourd') { sansVoix(); return invite(); } if (quoi === 'refusé') return dureeGuide('sans micro, écris simplement', 'touche encore le micro : il redemande'); dureeGuide(...COMMENT());
+    });
+    ecoute = x_;
   };
+  // dans les paramètres : demander, ou redemander, sans rien noter
+  function essayerVoix() {
+    const dire_ = x => { aide_ = x; reglages(); }, sans = () => dire_('ici, l’appli ne peut pas écouter elle-même.' + (PHONE && posee ? ' activer siri et la dictée, dans les réglages de l’iphone, peut suffire.' : '') + ' le micro du clavier marche, lui.'); if (ailleurs) return sans(); if (etatVoix() === 'oui') return dire_('le micro est autorisé. pour le retirer : ' + COMMENT().join(', ').replace('autoriser', 'refuser').replace(/^ferme.*/, 'dans les réglages du téléphone') + '.');
+    muet = false; delete S.sourd; $('voix').lastChild.textContent = '…'; ecouter(null, r => { r.assez(); }, quoi => { if (quoi === 'sourd' || quoi === 'lent') { quoi === 'sourd' ? sansVoix() : muet = true; sans(); } else dire_(quoi === 'fini' ? '' : quoi === 'refusé' ? 'refusé. touche encore pour redemander.' : 'le téléphone ne pose plus la question. ' + COMMENT().join(', ') + '.'); });
+  }
+  $('voix').onclick = essayerVoix;
 
   // ---------- la première arrivée ----------
   // Pas de visite guidée, pas de question, pas d'autorisation. On montre au moment où ça sert, une seule fois, et seulement si la personne ne l'a pas déjà trouvé.
@@ -875,7 +911,7 @@
   $('bulle').addEventListener('pointerdown', taire, true); $('moment').addEventListener('pointerdown', taire, true);
   mot.oninput = () => { taire(); frapper(); clearTimeout(souffle); $('lu').classList.remove('souffle'); if (jetee) oublier(); if (!cherche) S.brouillon = mot.value; garder(); pret(); if (cherche) montrer(); };
   // Ça part tout seul : le ✓ au-dessus du clavier, ou six secondes de silence après avoir dicté. « annuler » rend la phrase à la bulle.
-  function taire_() { const r = ecoute; r.onresult = r.onspeechstart = null; r.onend = () => { ecoute = null; $('micro').classList.remove('ecoute'); mot.placeholder = nomVu; pret(); }; try { r.abort(); } catch (_) {} r.onend(); r.onend = null; }
+  function taire_() { const r = ecoute; r.oublier(); r.onresult = r.onspeechstart = null; r.onend = () => { ecoute = null; $('micro').classList.remove('ecoute'); mot.placeholder = nomVu; pret(); }; try { r.abort(); } catch (_) {} r.onend(); r.onend = null; }
   function envoyer() {
     decompter(false); const dit = mot.value; if (!dit.trim() || cherche) return; if (ecoute) taire_(); $('bulle').onsubmit({ preventDefault() {} });
   }
@@ -942,6 +978,7 @@
 
   // au centre, trois conditions : le temps, le lieu, l'énergie. En écrivant s'ajoutent le jour, à gauche, et l'important, à droite. Un toucher passe au cran suivant, puis à rien. Toucher le nom ouvre les paramètres.
   $('nom').onclick = e => { e.stopPropagation(); delaisser(); mesurer(); };
+  $('regler').onclick = e => { e.stopPropagation(); if (ouverte) return fermer(); mesurer(); };
   const haut = $('moment');
   haut.onclick = e => {
     const x = e.target.closest('button'); if (!x || ouverte && !encours) return;
@@ -1037,9 +1074,26 @@
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const x = await f.text(), l = Dehors.relire(x); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l, '', Dehors.savoir(x)) : annoncer('ce n’est pas une sauvegarde'); };
   function reglages() {
     $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('poserici').hidden = !Ecran.propose(); $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'ce navigateur ne permet pas d’être prévenu appli fermée.' : ''; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
-    const f = miennes_().filter(t => t.fait).sort((a, b) => b.fait - a.fait); $('faites').hidden = !f.length;
-    $('faites').querySelector('.choix').replaceChildren(...f.map(t => { const b = document.createElement('button'), s = document.createElement('span'), m = document.createElement('em'), d = new Date(t.fait); b.type = 'button'; s.textContent = nommer(t); m.textContent = d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); b.append(s, m); b.onclick = () => { t.fait = null; garder(); reglages(); vue = ''; montrer(); }; return b; }));
+    const v = etatVoix(); $('voix').lastChild.textContent = v;
+    if (aide_) $('pourquoi').textContent = aide_;
+    const f = [...miennes_().filter(t => t.fait).map(t => ({ k: 'f', le: t.fait, t })), ...(S.parties || []).filter(p => p.k === 'f' && !S.taches.some(t => t.le === p.t.le && t.fait))], s_ = (S.parties || []).filter(p => p.k === 's');
+    partis('vf', 'faites', f); partis('vs', 'supprimees', s_); $('gardees').hidden = $('faites').hidden && $('supprimees').hidden; $('vider').textContent = 'vider'; $('vider').hidden = !(S.parties || []).length;
   }
+  const quandParti = le => { const d = new Date(le), k = Math.round((Quand.auj(new Date()) - Quand.auj(d)) / JOUR); return k <= 0 ? d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0') : k === 1 ? 'hier' : d.toLocaleDateString('fr-FR', k < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }); };
+  function partis(b, d, l) {
+    $(b).lastChild.textContent = l.length || 'rien'; $(b).disabled = !l.length; if (!l.length) $(d).hidden = true; $(b).setAttribute('aria-expanded', !$(d).hidden);
+    $(d).replaceChildren(...[...l].sort((x, y) => y.le - x.le).map(p => { const li = document.createElement('button'), s = document.createElement('span'), m = document.createElement('em'); li.type = 'button'; s.textContent = nommer(p.t); m.textContent = quandParti(p.le); li.append(s, m); li.onclick = () => { if (li.disabled) return; li.disabled = true; m.textContent = remettre_(p) ? 'remise dans la liste' : 'déjà dans la liste'; li.classList.add('remise'); frisson(); clearTimeout(relu_); relu_ = setTimeout(reglages, 1100); }; return li; }));
+  }
+  let relu_, aide_ = ''; const remises_ = new Map(); // d'où elle revenait, si la flèche l'y renvoie
+  // une tâche revient telle qu'elle était, sans sa date si elle est passée ; la flèche peut la renvoyer
+  function remettre_(p) {
+    const la = S.taches.find(t => t.le === p.t.le), n = new Date(), j = Quand.iso(Quand.auj(n)); if (la && !la.fait) return false; remises_.set(p.t.le, p.k);
+    if (S.parties) S.parties = S.parties.filter(x => x !== p && !(x.k === p.k && x.t.le === p.t.le));
+    const t = la || copie(p.t); t.fait = null; t.depuis = +n; delete t.sonne; delete t.encore; if (!la) { if (!t.r && t.q && t.q.j < j) { t.eu = t.q.j; t.q = null; delete t.rang; delete t.fixe; } if (!t.r && t.al && t.al.j < j) { delete t.al; delete t.rappel; } if (t.r) Quand.renouveler(t, n); S.taches.push(t); }
+    garder(); vue = ''; montrer(); agi('remise'); return true;
+  }
+  for (const [b, d] of [['vf', 'faites'], ['vs', 'supprimees']]) $(b).onclick = () => { $(d).hidden = !$(d).hidden; reglages(); };
+  $('vider').onclick = () => { if ($('vider').textContent === 'vider') { $('vider').textContent = 'toucher encore pour tout oublier'; return; } S.parties = []; garder(); reglages(); };
   $('miennes').onclick = () => { const d = $('donnees'); d.hidden = !d.hidden; $('miennes').lastChild.textContent = d.hidden ? 'voir' : 'cacher'; $('miennes').setAttribute('aria-expanded', !d.hidden); };
   $('vibre').onclick = () => { S.vibre = !S.vibre; garder(); reglages(); frisson(); };
   $('fermer').onclick = () => { $('mesure').hidden = true; };

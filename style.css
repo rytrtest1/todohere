@@ -265,7 +265,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 #moment button:not(.choisi),.ecrit #moment button:not(.choisi){color:#626262}#moment button.pret:not(.choisi),#moment button.devine,.ecrit #moment button.devine{color:var(--doux)}.montre-aussi #moment button.choisi:not(.devine){color:var(--encre)}
 #liste .cloche.devine{color:var(--doux)}
 #moment .barre{display:none}#liste .dv span{display:inline;width:auto}
-#liste .jeter{display:none;position:absolute;right:4px;top:0;width:48px;height:48px;place-items:center;color:var(--sombre);transform:translateX(var(--x,0px))}#liste .ouverte .jeter{display:grid}#liste .jeter svg{width:19px;height:19px;margin:0;stroke:currentColor!important;stroke-width:1.3}#liste .jeter path{stroke-dasharray:none;stroke-dashoffset:0;stroke-width:inherit}#liste .ouverte .mots>span:first-child{padding-right:74px}#liste .partager{right:46px}
+#liste .jeter{display:none;position:absolute;right:4px;top:0;width:48px;height:48px;place-items:center;color:var(--sombre);transform:translateX(var(--x,0px))}#liste .ouverte .jeter{display:grid}#liste .jeter svg{width:19px;height:19px;margin:0;stroke:currentColor!important;stroke-width:1.3}#liste .jeter path{stroke-dasharray:none;stroke-dashoffset:0;stroke-width:inherit}#liste .ouverte .mots>span:first-child{display:block;padding-right:74px}#liste .partager{right:46px}
 /* on écrit dans la note : la bulle s'efface, la note prend toute la place jusqu'au clavier */
 /* ---------- deux voix ----------
    En minuscules, ce que la personne a écrit. En petites capitales, tout ce que dit l'appli : dates, heures, durées, lieux, boutons, messages. Les champs où l'on écrit, et les phrases entières (tutoriel, explications) restent en minuscules. */
@@ -275,7 +275,7 @@ li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 @media (max-width:374px){#liste .ouverte :is(.reglages,.jourligne){margin-right:0}#liste .ouverte .jourligne>.quand{padding-right:8px}#liste .ouverte .reglages .cloche{font-size:11.5px;letter-spacing:.04em}#liste .ouverte .reglages svg{margin-right:6px}}#cadran .roues>span{text-transform:uppercase;font-size:14px}
 #mesure #faites .choix button>span,#mesure #gens button>span{text-transform:none;font-size:15px;font-weight:400;letter-spacing:0}
 #compte_,.bande i{font-size:13.5px}#liste .dv .fort,#liste .dv button.fort{font-size:15px;letter-spacing:0;font-weight:600}
-/* le mot du rappel */#liste .rap .quand_{padding:0 14px 0 0;margin:0;min-height:40px}
+@media (max-width:374px){.ecrit #moment button span{font-size:11px;letter-spacing:.03em}}/* le mot du rappel */#liste .rap .quand_{padding:0 14px 0 0;margin:0;min-height:40px}
 .dedans :is(#bulle,#lu,#moment),.dedans #dessus:not(:has(#annuler:not([hidden]))){display:none}
 /* envoi à la voix : le rond se remplit, le temps de se raviser */
 #ok{position:relative}#ok.compte::after{content:'';position:absolute;inset:50% auto auto 50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:conic-gradient(var(--encre) var(--c,0%),#3a3a3a 0);-webkit-mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);mask:radial-gradient(circle,transparent 15.2px,#000 15.7px);animation:compte 3s linear forwards}

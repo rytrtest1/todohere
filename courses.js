@@ -92,7 +92,21 @@
   const lire_ = Q.lire, couper_ = Q.couper;
   // « il faut absolument », « sans faute » : dit avec insistance, c'est important
   const INSISTE = /(?<![\wÀ-ÿ-])(?:absolument|imp[ée]rativement|sans faute|[àa] tout prix|co[ûu]te que co[ûu]te)(?![\wÀ-ÿ-])/i;
-  Q.lire = (phrase, now) => { const i = INSISTE.exec(phrase); if (i) { const lu = lireLa((phrase.slice(0, i.index) + phrase.slice(i.index + i[0].length)).replace(/\s{2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, ''), now); if (lu.mot) return { ...lu, imp: lu.imp === undefined ? true : lu.imp }; } return lireLa(phrase, now); };
+  Q.lire = (phrase, now) => decouvrir(lireBien(couvrir(polir(phrase, now)), now));
+  const lireBien = (phrase, now) => { const i = INSISTE.exec(phrase); if (i) { const lu = lireLa((phrase.slice(0, i.index) + phrase.slice(i.index + i[0].length)).replace(/\s{2,}/g, ' ').replace(/^[\s,]+|[\s,]+$/g, ''), now); if (lu.mot) return { ...lu, imp: lu.imp === undefined ? true : lu.imp }; } return lireLa(phrase, now); };
+  // des tournures dites autrement, ramenées à celles que l'on comprend
+  const JR = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)", POLIR = [
+    [/(?<![\wÀ-ÿ-])(?:(?:à |a )?chaque d[ée]but de mois|tous les d[ée]buts de mois|(?:au|en) d[ée]but de chaque mois)(?![\wÀ-ÿ-])/gi, 'le 1er de chaque mois'],
+    [/(?<![\wÀ-ÿ-])(le \d{1,2}(?: [a-zà-ÿ]{3,9})?) au (matin|midi|soir)(?![\wÀ-ÿ-])/gi, '$1 $2'],
+    [/(?<![\wÀ-ÿ-])samedi ou(?: le)? dimanche(?![\wÀ-ÿ-])/gi, 'ce week-end'],
+    [new RegExp("(?<![\\wÀ-ÿ-])avant (?:" + JR + "|demain) ou (?:le |avant )?(" + JR + ")(?![\\wÀ-ÿ-])", 'gi'), 'avant $1'],
+    [new RegExp("(?<![\\wÀ-ÿ-])(?:" + JR + "|aujourd['’]hui|demain|ce (?:matin|midi|soir)) ou (?:le )?(" + JR + "|demain|apr[èe]s-demain)(?![\\wÀ-ÿ-])", 'gi'), "d'ici $1"],
+    [/(?<![\wÀ-ÿ-])pendant (?=(?:\d+|une?|deux|trois|quatre|cinq|dix|quinze|vingt|trente|quarante)(?: |-)?(?:bonne |petite )?(?:h|heures?|min|minutes?|mn|quarts?)(?![a-zà-ÿ]))/gi, '']];
+  const MOIS = 'janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' ');
+  const polir = (x, now) => POLIR.reduce((s, [a, b]) => s.replace(a, b), x.replace(/(?<![\wÀ-ÿ-])le (\d{1,2}) au (matin|midi|soir)(?![\wÀ-ÿ-])/gi, (_, j, m) => 'le ' + j + ' ' + MOIS[(now.getMonth() + (+j < now.getDate() ? 1 : 0)) % 12] + ' ' + m)
+    .replace(/(tous les (?:\d+|deux|trois|quatre|cinq|six|dix) jours )(sauf .+)$/i, (_, a, b) => a + Array.from(b).join('\u2060'))); // « sauf » reste écrit tel quel dans la tâche
+  // « vaccin : rappel » : une piqûre, pas une sonnerie
+  const PIQURE = /(?<![\wÀ-ÿ-])(?:vaccins?|vaccination|t[ée]tanos|dtp|covid|grippe)(?![\wÀ-ÿ-])/i, couvrir = x => PIQURE.test(x) ? x.replace(/(?<![\wÀ-ÿ-])(rap)(pels?)(?![\wÀ-ÿ-]|[- ]moi| (?:à|a|demain|la veille|ce|une? |\d))/gi, '$1\u2060$2') : x, decouvrir = l => l && l.mot ? { ...l, mot: l.mot.replace(/\u2060/g, ''), ...(l.sous ? { sous: l.sous.map(y => y.replace(/\u2060/g, '')) } : {}) } : l;
   const lireLa = (phrase, now) => { const a = Q.alleger(phrase, now), lu = lire_(a.s, now); if (lu.imp && !lu.seulImp && /(?:^|\s)(?:si|que|pourquoi|quand|comme)$/.test(lu.mot || '')) { lu.mot = a.s.replace(/'/g, '’'); delete lu.imp; } return a.s === phrase && !Object.keys(a.extra).length ? lu : { ...lu, ...a.extra, seul: false }; };
-  Q.couper = (phrase, now) => { const a = Q.alleger(phrase, now), l = couper_(a.s, now); return Object.keys(a.extra).length && l.length ? l.map((x, i) => i === l.length - 1 || l.length === 1 ? { ...x, ...a.extra } : x) : l; };
+  Q.couper = (phrase_, now) => { const phrase = couvrir(polir(phrase_, now)), a = Q.alleger(phrase, now), l = couper_(a.s, now).filter(Boolean); if (!l.length) return [Q.lire(phrase_, now)]; return (Object.keys(a.extra).length ? l.map((x, i) => i === l.length - 1 || l.length === 1 ? { ...x, ...a.extra } : x) : l).map(decouvrir); };
 })();

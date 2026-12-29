@@ -692,6 +692,7 @@
   // un signe touché après : à garder dans les deux lectures
   function garderSigne(...l) { if (!descendue) return; const D = descendue; descendue = { ...D, base: { ...D.base }, choix: { ...D.choix }, dites: { ...D.dites } }; for (const k of l) { for (const o of [descendue.base, descendue.choix]) if (k in choix) o[k] = choix[k]; else delete o[k]; descendue.dites[k] = attache ? disait[k] : descendue.disait[k]; } }
   const PENDU = /(?:^|[\s'’])(?:de|du|des|la|le|les|l|d|un|une|a|à|au|aux|et|ou|pour|avec|chez|dans|sur|avant|après|vers|en|mon|ma|mes|que|qui|puis|ensuite|sans|entre|euh|tous|toutes|chaque|jusqu)['’]?$|[,:;]$/i;
+  const DESCEND = [{ transform: 'translateY(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], DESCEND_ = { duration: 420, easing: 'cubic-bezier(.32,.72,.2,1)' };
   let descente, dictee = false, heure_ = null;
   const guetter = () => { clearTimeout(descente); descente = 0; if (!cherche && mot.value.trim() && !laisse) descente = setTimeout(() => { descente = 0; descendre(); }, ecoute ? 3000 : dictee ? 2500 : 1000); };
   function descendre() {
@@ -703,8 +704,8 @@
     const pris = Object.fromEntries(dit.map(k => [k, lu[k]])); if (lu.q || lu.sans) { pris.q = lu.q ? heure_ && !lu.q.h ? { ...lu.q, h: heure_ } : lu.q : null; pris.r = lu.r || null; } if (lu.al) { pris.al = lu.al; pris.rappel ??= true; }
     pas_(); ecrits[ecrits.length - 1].descente = 1; const apres = { ...pris, ...choix }; if ('q' in choix && !('r' in choix)) Object.assign(apres, Quand.changer({ q: pris.q, r: pris.r }, choix.q));
     descendue = { v, vis, base: { ...choix }, dites: { ...dites }, disait: { ...disait }, choix: apres }; plusRien = true; salve = 0; const avant = [...$('moment').children].filter(x => x.classList.contains('choisi') && !x.classList.contains('devine'));
-    mot.value = brut = vis + ' '; try { mot.setSelectionRange(brut.length, brut.length); } catch (_) {} if (ecoute && ecoute.reprendre) ecoute.reprendre(); clearTimeout(souffle); $('lu').classList.remove('souffle'); pret(); garder();
-    if (!calme) { for (const x of $('lu').querySelectorAll('button')) x.animate([{ transform: 'translateY(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.32,.72,.2,1)' }); for (const x of $('moment').children) if (x.classList.contains('choisi') && !x.classList.contains('devine') && !avant.includes(x) && x.lastChild) monte(x.lastChild); }
+    mot.value = brut = vis + ' '; try { mot.setSelectionRange(brut.length, brut.length); } catch (_) {} if (ecoute && ecoute.reprendre) ecoute.reprendre(); clearTimeout(souffle); $('lu').classList.remove('souffle'); pret(); garder(); if (!(S.vus.dits ||= {}).descend && $('lu').querySelector('button')) { S.vus.dits.descend = 1; garder(); dureeGuide('ce que je comprends descend', 'touche-le pour l’enlever', '', 5000); }
+    if (!calme) { for (const x of $('lu').querySelectorAll('button')) x.animate(DESCEND, DESCEND_); for (const x of $('moment').children) if (x.classList.contains('choisi') && !x.classList.contains('devine') && !avant.includes(x) && x.lastChild) monte(x.lastChild); }
   }
   function pret() {
     fleche();
@@ -802,7 +803,7 @@
   // ---------- la première arrivée ----------
   // Pas de visite guidée, pas de question, pas d'autorisation. On montre au moment où ça sert, une seule fois, et seulement si la personne ne l'a pas déjà trouvé.
   // 1. L'écran vide : la bulle écrit trois phrases qu'on pourrait dire, et l'appli montre ce qu'elle en comprend. Le premier toucher arrête tout.
-  const EXEMPLES = [['appeler maman demain à 18 h', 'écris comme tu parles', 'ou touche le micro et dis-le'], ['tondre la pelouse mardi, une heure', 'ce que tu dis s’allume', 'le jour, la durée, le lieu, l’énergie'], ['passer l’aspirateur', 'en gris, ce que l’appli suppose', 'touche si c’est faux'], ['acheter des œufs, du lait, du café', 'plusieurs choses d’un coup', 'elle les sépare toute seule']];
+  const EXEMPLES = [['appeler maman demain à 18 h', 'écris comme tu parles', 'ou touche le micro et dis-le'], ['tondre la pelouse mardi, une heure', 'ce que tu dis se range tout seul', 'le jour dessous, le reste au-dessus'], ['sortir le gâteau, rappelle-moi dans 20 minutes', 'et ça sonne', 'dis « rappelle-moi », et quand'], ['acheter des œufs, du lait, du café', 'plusieurs choses d’un coup', 'elle les sépare toute seule'], ['passer l’aspirateur', 'en gris, ce que l’appli suppose', 'touche si c’est faux']];
   let montre = 0; // le numéro de la démonstration en cours, 0 s'il n'y en a pas
   const attendre = ms => new Promise(r => setTimeout(r, ms));
   function taire() { if (!montre) return; montre = 0; guider(); $('bulle').classList.remove('montre'); $('dessus').classList.remove('montre-aussi'); $('gris').lastChild.textContent = ''; $('gris').scrollLeft = 0; $('gris').classList.remove('vu'); encours = null; moment(); dire('', ''); }
@@ -896,11 +897,13 @@
     const moi = montre = Date.now(), g = $('gris').lastChild, la = () => montre === moi && !document.hidden; await attendre(700); if (!la()) return montre === moi && taire();
     $('gris').firstChild.textContent = ''; $('bulle').classList.add('montre'); $('dessus').classList.add('montre-aussi');
     for (let tour = 0; tour < (revoir ? 1 : 2); tour++) for (const [x, haut_, bas_] of EXEMPLES) {
-      guider(haut_, bas_); const n = new Date(); let vu_ = '';
-      const lire = v => { const l = Quand.couper(v, n), lu = l[0] || {}, f = { mot: lu.mot, q: lu.q, r: lu.r }; encours = { mot: lu.mot, sous: lu.sous, ou: lu.ou, tps: lu.tps, min: lu.min, nrj: lu.nrj, imp: lu.imp, q: lu.q }; const k = JSON.stringify(encours); if (k === vu_) return; vu_ = k; moment(); cloche_(prochain(f, n), f); dire('', [lu.q && Quand.direPreuve(f, n), lu.sous && lu.sous.length + ' sous-tâches'].filter(Boolean).join(', '), !!prochain(f, n)); };
+      guider(haut_, bas_); const n = new Date(); let vu_ = '', reste_ = x;
+      const lire = v => { const l = Quand.couper(v, n), lu = l[0] || {}, f = { mot: lu.mot, q: lu.q, r: lu.r, rappel: lu.rappel, al: lu.al }; reste_ = lu.sous ? v : lu.mot; encours = { mot: lu.mot, sous: lu.sous, ou: lu.ou, tps: lu.tps, min: lu.min, nrj: lu.nrj, imp: lu.imp, q: lu.q }; const k = JSON.stringify(encours); if (k === vu_) return; vu_ = k; moment(); cloche_(prochain(f, n), f); direBas([lu.imp && ['important', FORT], lu.sous && [lu.sous.length + ' sous-tâches'], lu.q && [Quand.direPreuve(f, n)], prochain(f, n) && [lu.al ? heureDe(lu.al, f.r) : '', CLOCHE('')]].filter(Boolean)); };
       if (calme) { g.textContent = x; lire(x); } else for (let k = 1; k <= x.length; k++) { g.textContent = x.slice(0, k); $('gris').scrollLeft = 1e4; if (k === x.length || x[k] === ' ' && !/ (?:une?|des|du|à)$/.test(x.slice(0, k))) lire(x.slice(0, k)); await attendre(x[k - 1] === ' ' ? 80 : 52); if (!la()) return montre === moi && taire(); }
-      await attendre(2700); if (!la()) return montre === moi && taire();
-      encours = {}; moment(); dire('', ''); if (!calme) for (let k = x.length; k >= 0; k -= 2) { g.textContent = x.slice(0, k); await attendre(14); if (!la()) return montre === moi && taire(); }
+      // puis, comme en vrai : ce qui est compris quitte la bulle
+      await attendre(1100); if (!la()) return montre === moi && taire(); g.textContent = reste_; $('gris').scrollLeft = 0; if (!calme) for (const y of $('lu').querySelectorAll('span>*')) y.animate(DESCEND, DESCEND_);
+      await attendre(2600); if (!la()) return montre === moi && taire();
+      encours = {}; moment(); dire('', ''); if (!calme) for (let k = reste_.length; k >= 0; k -= 2) { g.textContent = reste_.slice(0, k); await attendre(14); if (!la()) return montre === moi && taire(); }
       g.textContent = ''; await attendre(380); if (!la()) return montre === moi && taire();
     }
     taire();
@@ -1016,6 +1019,8 @@
       }
       mot.value = S.brouillon = ''; pret(); garder(); vue = ''; if (ouverte && ouverte.t === t) ouverte.relire(); else { fermer(); placer(t); } agi('ajouté'); return;
     }
+    // « important », « demain » tout seuls, sans rien à compléter : il manque la tâche, la phrase attend
+    { const x = Quand.couper(m, new Date()); if (x.length === 1 && (!x[0].mot || x[0].seul && x[0].q) && !(x[0].sous || []).length) { annoncer('dis aussi ce qu’il y a à faire', 4000); mot.focus(); return; } }
     fermer(); // autre chose : une nouvelle tâche
     const lus = Quand.couper(m, new Date()), doigt = { ...choix }, vu = null, faites = lus.map((lu, k) => creer(lu, dite, k && suivi ? {} : doigt, vu, k)); // ce qui est descendu vaut pour la première
     const t = faites[faites.length - 1]; if (dates && !faites.every(x => x.q)) dates = false; mot.value = S.brouillon = ''; pret(); garder(); derniere = t; const cachee = !dates && faites.find(trop); placer(cachee || t);

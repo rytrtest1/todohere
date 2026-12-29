@@ -98,6 +98,7 @@
   const JR = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)", POLIR = [
     [/(?<![\wÀ-ÿ-])(?:(?:à |a )?chaque d[ée]but de mois|tous les d[ée]buts de mois|(?:au|en) d[ée]but de chaque mois)(?![\wÀ-ÿ-])/gi, 'le 1er de chaque mois'],
     [/(?<![\wÀ-ÿ-])(le \d{1,2}(?: [a-zà-ÿ]{3,9})?) au (matin|midi|soir)(?![\wÀ-ÿ-])/gi, '$1 $2'],
+    [new RegExp("(?<![\\wÀ-ÿ-])(" + JR + "|demain|aujourd['’]hui) ?, ?(?=(?:sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|dix-(?:sept|huit|neuf)|vingt(?:[- ](?:et[- ])?(?:une?|deux|trois))?) heures(?![\\wÀ-ÿ-]))", 'gi'), '$1 '],
     [/(?<![\wÀ-ÿ-])samedi ou(?: le)? dimanche(?![\wÀ-ÿ-])/gi, 'ce week-end'],
     [new RegExp("(?<![\\wÀ-ÿ-])avant (?:" + JR + "|demain) ou (?:le |avant )?(" + JR + ")(?![\\wÀ-ÿ-])", 'gi'), 'avant $1'],
     [new RegExp("(?<![\\wÀ-ÿ-])(?:" + JR + "|aujourd['’]hui|demain|ce (?:matin|midi|soir)) ou (?:le )?(" + JR + "|demain|apr[èe]s-demain)(?![\\wÀ-ÿ-])", 'gi'), "d'ici $1"],

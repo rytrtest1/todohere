@@ -104,7 +104,7 @@
     tp.type = nr.type = 'button'; tp.className = nr.className = 'cloche';
     po.type = 'button'; po.className = 'jeter'; po.innerHTML = POUBELLE; po.setAttribute('aria-label', 'supprimer'); po.onclick = e => { e.stopPropagation(); supprimer(t); };
     // en triant : pourquoi elle est là, ou pourquoi elle est cachée. Blanc si c'est dit, gris si c'est supposé
-    const signesTri = (t, g) => { return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj']].filter(Boolean); };
+    const avecSigne = (x, k, m) => { x.innerHTML = { tps: HORLOGE, ou: REPERE, nrj: ECLAIR }[k] || ''; x.append(m); return x; }, signesTri = (t, g) => { return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj']].filter(Boolean); };
     li.append(b, d, sg, ev, po); li.dataset.le = t.le;
     const la = () => ouverte && ouverte.t === t;
     const date = () => {
@@ -116,9 +116,9 @@
       sg.hidden = !voirSon;
        son.style.visibility = voirSon ? '' : 'hidden';
       son.setAttribute('aria-pressed', !!r); son.setAttribute('aria-label', r ? 'couper le rappel' : attend ? 'choisir l’heure du rappel' : 'me le rappeler'); son.classList.toggle('attend', attend);
-      const g = t.fait ? {} : supposer(t), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; x.textContent = dit; if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } return x; };
+      const g = t.fait ? {} : supposer(t), bout = (dit, k, c) => { const x = document.createElement('button'); x.type = 'button'; x.onclick = e => { e.stopPropagation(); if (t.fait) return; choisirIci(k); }; avecSigne(x, k, dit); if (c) { x.className = c; x.setAttribute('aria-label', 'important'); } return x; };
       // dans la liste, on ne lit que ce qui l'a fait monter
-      dv.replaceChildren(...(t.tuto === 'ex' ? [Quand.direTemps(t), t.ou, Quand.MOT_N[t.nrj]].map(x => { const y = document.createElement('span'); y.textContent = x; return y; }) : t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), ...signesTri(t, g).map(([x, k]) => { const y = bout(x, k); if (t[k] || g[k]) y.classList.add('dit_'); return y; })].filter(Boolean)));
+      dv.replaceChildren(...(t.tuto === 'ex' ? [[Quand.direTemps(t), 'tps'], [t.ou, 'ou'], [Quand.MOT_N[t.nrj], 'nrj']].map(([x, k]) => avecSigne(document.createElement('span'), k, x)) : t.fait ? [] : dates ? [(t.imp || g.imp) && bout('!', 'imp', 'fort'), t.min && bout(Quand.direTemps(t), 'tps')].filter(Boolean) : [(t.imp || g.imp) && bout('!', 'imp', 'fort'), ...signesTri(t, g).map(([x, k]) => { const y = bout(x, k); if (t[k] || g[k]) y.classList.add('dit_'); return y; })].filter(Boolean)));
       im.innerHTML = FORT; im.append('important'); im.setAttribute('aria-label', t.imp || g.imp ? 'important' : 'pas important');
       tp.innerHTML = HORLOGE; tp.append(Quand.direTemps(t) || Quand.direTemps(g) || 'durée'); tp.setAttribute('aria-pressed', !!(t.tps || g.tps)); tp.setAttribute('aria-label', 'temps : ' + (Quand.direTemps(t) || Quand.direTemps(g) || 'non précisé'));
       nr.innerHTML = ECLAIR; nr.append(Quand.MOT_N[t.nrj || g.nrj || 0] || 'énergie'); nr.setAttribute('aria-pressed', !!(t.nrj || g.nrj)); nr.setAttribute('aria-label', 'énergie : ' + (Quand.MOT_N[t.nrj || g.nrj || 0] || 'non précisée'));
@@ -1100,19 +1100,19 @@
     const place = t => t.x.oui + '.' + Quand.groupe(t, n), g = lues.map(place), compte = () => { const k = lues.filter(t => t.x.oui).length; $('garde').textContent = k ? 'garder ' + k : 'garder'; $('garde').disabled = !k; };
     $('source').hidden = true; $('tri').hidden = false;
     $('tri').firstChild.replaceChildren(...lues.map((t, i) => {
-      const { x } = t, li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/><path d="M7.5 13l3.6 3.6 6.6-7.6"/></svg>';
+      const { x } = t, li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), e = document.createElement('em'), d = document.createElement('small'); b.type = 'button'; b.setAttribute('role', 'checkbox'); b.innerHTML = '<svg viewBox="0 0 25 25" aria-hidden="true"><circle cx="12.5" cy="12.5" r="11"/></svg>';
       m.textContent = Mots.bas(x.lu.mot); (x.lu.sous || []).forEach((y, k) => { const z = document.createElement('span'); z.textContent = Mots.bas(y); if (x.lu.d && x.lu.d[k]) z.className = 'bas_'; e.append(z); });
       // ce que l'appli a lu en blanc, ce qu'elle suppose en gris. Toucher un gris l'enlève, comme dans la bulle. Une fois gardé, c'est réglé
       const dit = () => {
-        const g = supposer(x.lu), l = [[x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà dans ta liste' : ''], [x.lu.q ? Quand.direPreuve(t, n) : ''], [Quand.direTemps(x.lu) || Quand.direTemps(g), 'tps'], [x.lu.ou || g.ou, 'ou'], [Quand.MOT_N[x.lu.nrj || g.nrj || 0], 'nrj'], [(x.lu.imp || g.imp) && 'important', 'imp']];
-        d.replaceChildren(...l.filter(y => y[0]).map(([y, k]) => { const z = document.createElement('i'); z.textContent = y; if (k && !x.lu[k]) { z.className = 'devine'; z.onclick = c => { c.stopPropagation(); (x.lu.non ??= {})[k] = 1; frisson(); dit(); }; } return z; })); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
+        const g = supposer(x.lu), l = [[x.fait && !x.oui ? 'déjà fait' : x.double && !x.oui ? 'déjà dans ta liste' : x.dans && x.oui ? 'complète la tienne' : ''], [x.lu.q ? Quand.direPreuve(t, n) : ''], [Quand.direTemps(x.lu) || Quand.direTemps(g), 'tps'], [x.lu.ou || g.ou, 'ou'], [Quand.MOT_N[x.lu.nrj || g.nrj || 0], 'nrj'], [(x.lu.imp || g.imp) && 'important', 'imp']];
+        d.replaceChildren(...l.filter(y => y[0]).map(([y, k]) => { const z = document.createElement('i'); z.innerHTML = { tps: HORLOGE, ou: REPERE, nrj: ECLAIR }[k] || ''; z.append(y); if (k && !x.lu[k]) { z.className = 'devine'; z.onclick = c => { c.stopPropagation(); (x.lu.non ??= {})[k] = 1; frisson(); dit(); }; } return z; })); li.classList.toggle('non', !x.oui); b.setAttribute('aria-checked', x.oui); };
       li.classList.toggle('saut', i > 0 && g[i] !== g[i - 1]); const w = document.createElement('div'); w.append(m, d, e); b.append(w); b.onclick = () => { x.oui = !x.oui; dit(); compte(); }; dit(); li.append(b);
       if (!calme && i < 14) li.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 55, fill: 'backwards', easing: 'ease-out' }); return li;
     })); $('tri').firstChild.scrollTop = 0; compte();
   }
   $('garde').onclick = () => {
     const l = lues.map(t => t.x).filter(x => x.oui); if (!l.length) return; quitter(); S.vus.arrivee = S.vus.liste = 1;
-    const la = l.map((x, k) => { const t = creer(x.lu, x.dit, {}, null, k); if (x.lu.non) t.non = { ...x.lu.non }; return t; }); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; derniere = null;
+    const la = l.map((x, k) => { const v = x.dans && S.taches.find(y => y.le === x.dans && !y.fait); if (v) { const a = { sous: v.sous.map(y => y.m), d: v.sous.map(y => y.d || 0) }, reste = [...v.sous], l = Quand.reunir(a, x.lu); v.sous = l.map((m, k) => { const p = a.d && a.d[k] ? 1 : 0, i = reste.findIndex(y => y.m === m && (y.d || 0) === p); return i < 0 ? { m: Mots.bas(m), f: 0, ...(p ? { d: 1 } : {}) } : reste.splice(i, 1)[0]; }); return v; } const t = creer(x.lu, x.dit, {}, null, k); if (x.lu.non) t.non = { ...x.lu.non }; return t; }); garder(); vue = ''; montrer(); $('liste').scrollTop = 0; derniere = null;
     agi(la.length + (la.length > 1 ? ' ajoutées' : ' ajoutée')); if (la.some(t => prochain(t, new Date()))) autoriser(); if (!S.vus.tuto) apprendre_();
   };
   $('jeter').onclick = () => { if (deTexte) quitter(); else apporter(); };

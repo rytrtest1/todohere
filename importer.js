@@ -19,6 +19,13 @@
   const nu = s => s.replace(/[\s:.\-–]+$/, '').trim();
   const petit = s => /^[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿœ']/.test(s) && (Q.verbe(s) || /^(?:Le|La|Les|Un|Une|Des|Du|De|Mon|Ma|Mes|Faire|Courses|Commissions|Lessive|Ménage|Poubelles|Vaisselle)(?![\wà-ÿ])/.test(s)) ? s[0].toLowerCase() + s.slice(1) : s; // « Appeler Paul » devient « appeler Paul »
 
+  // les sous-tâches des deux, chacune une fois, sous la même mère
+  function reunir(a, b) {
+    const L = (a.sous || []).map((m, k) => [m, a.d && a.d[k] ? 1 : 0]), d = b.d || []; let ou = L.length; const trouve = (m, p) => L.findIndex(x => sans(x[0]) === sans(m) && x[1] === p), finDe = i => { let j = i + 1; while (j < L.length && L[j][1]) j++; return j; };
+    (b.sous || []).forEach((m, k) => { const p = d[k] ? 1 : 0; if (!p) { const i = trouve(m, 0); if (i < 0) { L.push([m, 0]); ou = L.length; } else ou = finDe(i); } else if (trouve(m, 1) < 0) L.splice(ou++, 0, [m, 1]); });
+    if (L.some(x => x[1])) a.d = L.map(x => x[1]); return L.map(x => x[0]);
+  }
+
   /** texte -> [{ lu, fait, double }] ; deja : les tâches déjà dans l'appli */
   function lireListe(texte, now, deja = []) {
     const brutes = texte.normalize('NFC').replace(/\r/g, '').split('\n'), L = [];
@@ -75,8 +82,13 @@
       if (r.titre) { const { nom, l } = r.titre; r.titre.liste = l.length > 1 && l.filter(y => Q.verbe(y.lu.mot)).length * 2 < l.length; if (r.titre.liste) { const reste = l.filter(y => !y.fait); S.push({ lu: { mot: petit(nom).replace(/^[A-ZÀ-Þ](?=[a-zà-ÿ])/, c => c.toLowerCase()), q: null, sous: (reste.length ? reste : l).map(y => y.lu.mot) }, fait: !reste.length }); } }
       else if (!r.dans || !r.dans.liste) S.push(r);
     }
+    const jour_ = l => JSON.stringify([l.q || null, l.r || null]), noms = new Map(); for (let k = 0; k < S.length; k++) {
+      const { lu, fait } = S[k], c = sans(lu.mot) + jour_(lu), un = noms.get(c); if (!un) { noms.set(c, S[k]); continue; } if (!lu.sous && !un.lu.sous) continue; // seules, elles sont comparées plus bas
+      un.lu.sous = reunir(un.lu, lu); S.splice(k--, 1); un.fait = un.fait && fait; for (const y of ['ou', 'tps', 'min', 'nrj', 'imp']) if (un.lu[y] === undefined && lu[y] !== undefined) un.lu[y] = lu[y];
+    }
+    const complete = lu => { const t = lu.sous && !lu.q && !lu.r && deja.find(t => !t.fait && !t.tuto && t.sous && sans(t.mot) === sans(lu.mot)); if (!t) return {}; const a = new Set(t.sous.map(y => sans(y.m))); return lu.sous.every(m => a.has(sans(m))) ? { double: true } : { dans: t.le }; };
     const vu = new Set(), la = new Set(deja.filter(t => !t.fait).map(t => sans(t.mot)));
-    return S.filter(r => { const c = sans(r.lu.mot) + (r.lu.sous || []).join(); if (r.lu.d && !r.lu.d.some(Boolean)) delete r.lu.d; if (vu.has(c)) return false; vu.add(c); return true; }).slice(0, 400).map(r => ({ lu: r.lu, dit: r.dit || r.lu.mot, fait: !!r.fait, double: !r.lu.sous && la.has(sans(r.lu.mot)) }));
+    return S.filter(r => { const c = sans(r.lu.mot) + (r.lu.sous || []).join() + jour_(r.lu); if (r.lu.d && !r.lu.d.some(Boolean)) delete r.lu.d; if (vu.has(c)) return false; vu.add(c); return true; }).slice(0, 400).map(r => ({ lu: r.lu, dit: r.dit || r.lu.mot, fait: !!r.fait, double: !r.lu.sous && la.has(sans(r.lu.mot)), ...complete(r.lu) }));
   }
 
   // ---------- lire une image, ici, dans le téléphone ----------
@@ -131,10 +143,40 @@
     if (!L.length) return ''; L.sort((a, b) => a.y0 - b.y0); const cols = [], pas = W * .035, P = L.filter(l => LIBRE.test(l.t) || FAIT.test(l.t)); for (const x of P.map(l => l.x).sort((a, b) => a - b)) if (!cols.length || x - cols[cols.length - 1] > pas) cols.push(x);
     return L.map(l => { const n = cols.filter(u => u <= l.x + pas * .6).length - 1, trou = bas_ && l.y0 - bas_ > (l.y1 - l.y0) * 1.3; bas_ = l.y1; return (trou ? '\n' : '') + '    '.repeat(Math.max(0, n)) + l.t; }).join('\n');
   }
-  async function lireImages(fichiers, avance) {
-    const w = await preparer(); let t = '';
-    for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); const { c, cases } = await image(fichiers[i]), { data } = await w.recognize(c, {}, { text: true, blocks: true }); t += (cases.length ? remettre(data.blocks, cases, c.height) : retrait(data.blocks, c.width) || data.text) + '\n'; }
-    suivre = null; return t;
+  // un mot court tout seul se lit mal dans une grande image : on le relit, seul
+  async function relire(w, c, cases, blocs) {
+    const f = []; for (const b of blocs || []) for (const p of b.paragraphs) for (const l of p.lines) { const m = l.words.filter(x => x.text.trim()), y = (l.bbox.y0 + l.bbox.y1) / 2, k = cases.find(k => y > k.y0 && y < k.y1); if (m.length && k && Math.max(...m.map(x => x.confidence)) < 60) f.push(m); }
+    if (!f.length) return; await w.setParameters({ tessedit_pageseg_mode: '7' });
+    for (const m of f.slice(0, 12)) {
+      const v = 24, x0 = Math.max(0, Math.min(...m.map(x => x.bbox.x0)) - v), y0 = Math.max(0, Math.min(...m.map(x => x.bbox.y0)) - v), x1 = Math.min(c.width, Math.max(...m.map(x => x.bbox.x1)) + v), y1 = Math.min(c.height, Math.max(...m.map(x => x.bbox.y1)) + v), d = document.createElement('canvas'); d.width = x1 - x0; d.height = y1 - y0; d.getContext('2d').drawImage(c, x0, y0, d.width, d.height, 0, 0, d.width, d.height);
+      const { data } = await w.recognize(d), t = data.text.trim(); if (t && data.confidence > 70) { m[0].text = t; m[0].confidence = data.confidence; m.slice(1).forEach(x => { x.text = ''; }); }
+    }
+    await w.setParameters({ tessedit_pageseg_mode: '3' });
   }
-  Object.assign(Q, { lireListe, lireImages, preparer, ranger });
+  /* Plusieurs captures d'une même liste se recouvrent : le bas de l'une est le haut de l'autre. On retrouve ces lignes, et on ne les garde qu'une fois.
+     Une ligne coupée au bord se lit mal : elle ne compte pas. */
+  const nue = x => sans(x).replace(/^\s*(?:- |\[x\] )?/, '').replace(/[^a-z0-9]/g, ''), proche = (a, b) => {
+    if (a === b) return true; if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 2 || a.replace(/\D/g, '') !== b.replace(/\D/g, '')) return false;
+    let l = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(l[j] + 1, n[j - 1] + 1, l[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); l = n; } return l[b.length] <= Math.max(1, Math.floor(a.length / 8)); };
+  function raccord(A, B) { // [ce que vaut le raccord, où couper A, où reprendre B]
+    const a = A.map((x, i) => [nue(x), i]).filter(x => x[0]), b = B.map((x, i) => [nue(x), i]).filter(x => x[0]); let m = [0];
+    for (let p = 0; p <= 1; p++) for (let q = 0; q <= 3; q++) for (let k = Math.min(a.length - p, b.length - q); k > 0; k--) {
+      const d = a.length - p - k, vaut = k * 10 - 3 * (p + q); if (vaut <= m[0]) break; if (k < 2 && (p + q > 1 || a[d][0].length < 4)) break;
+      if (p && !b[q + k]) continue; // la ligne coupée en bas doit se retrouver entière en haut de la suivante
+      let ok = true; for (let i = 0; i < k && ok; i++) ok = proche(a[d + i][0], b[q + i][0]);
+      for (let i = 0; i < q && ok; i++) ok = a.some(y => proche(y[0], b[i][0])) || q === 1 && d > 0; // un titre répété, ou une ligne coupée en haut : rien d'autre ne se perd
+      if (ok) { m = [vaut, a[a.length - p - 1][1] + 1, b[q + k - 1][1] + 1]; break; } }
+    return m;
+  }
+  function recoudre(textes) {
+    const T = textes.map(t => t.replace(/\s+$/, '').split('\n'));
+    for (;;) { let m = [0]; for (let i = 0; i < T.length; i++) for (let j = 0; j < T.length; j++) if (i !== j) { const r = raccord(T[i], T[j]); if (r[0] > (j === i + 1 ? 0 : 10) && r[0] > m[0]) m = [...r, i, j]; } if (!m[0]) break; const [, fin, debut, i, j] = m; T[i] = [...T[i].slice(0, fin), ...T[j].slice(debut)]; T.splice(j, 1); }
+    return T.map(l => l.join('\n')).join('\n') + '\n';
+  }
+  async function lireImages(fichiers, avance) {
+    const w = await preparer(), t = [];
+    for (let i = 0; i < fichiers.length; i++) { suivre = p => avance((i + p) / fichiers.length); const { c, cases } = await image(fichiers[i]), { data } = await w.recognize(c, {}, { text: true, blocks: true }); if (cases.length) { const s = suivre; suivre = null; await relire(w, c, cases, data.blocks); suivre = s; } t.push(cases.length ? remettre(data.blocks, cases, c.height) : retrait(data.blocks, c.width) || data.text); }
+    suivre = null; return recoudre(t);
+  }
+  Object.assign(Q, { lireListe, lireImages, preparer, ranger, recoudre, reunir });
 })();

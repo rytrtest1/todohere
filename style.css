@@ -223,7 +223,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 /* la première arrivée : la bulle s'écrit toute seule, en gris */
 #bulle.montre #mot::placeholder{color:transparent}#bulle.montre #gris{opacity:1;color:var(--doux);transition:none}#bulle.montre #gris b{display:none}
 .montre-aussi #moment button.choisi{color:var(--doux)}
-#lu.souffle{color:var(--doux)}
+#lu.souffle{color:var(--doux)}#lu.bas span{display:flex;gap:18px;white-space:nowrap}#lu.bas i{font-style:normal}#lu button{position:relative;display:flex;align-items:center;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;pointer-events:auto;min-width:0}#lu button:has(svg){flex:none}#lu button i{min-width:0;overflow:hidden;text-overflow:ellipsis}#lu button::after{content:'';position:absolute;inset:-6px -9px -12px}#lu button svg{flex:none;margin:0 6px 0 -3px}#lu.vu:not(.bas) button,#lu:not(.vu) button{pointer-events:none}
 /* une note ouverte : « annuler » prend la ligne des signes, qui ne servent à rien à ce moment-là, plutôt que de couvrir la note */
 #liste.eteint~#dessus #annuler{bottom:2px;background:none}#liste.eteint~#dessus:has(#annuler:not([hidden])) #moment{opacity:0}
 /* les listes dépliées : les mêmes ronds, un cran plus loin que ceux des tâches */

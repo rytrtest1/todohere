@@ -366,6 +366,8 @@ const Quand = (() => {
   function relance(p, now) {
     const n = sans(p), m = RELANCE.exec(n); if (!m) return null; const a = n.length - m[1].length, queue = p.slice(a).replace(/[\s.!,;]+$/, ''), qn = sans(queue), tete = p.slice(0, m.index).replace(/[\s,;:(–-]+$/, ''), essai = x => { const l = lireMoment(x, now); return l.r && l.seul && !l.r.fois && !l.r.but ? l : null; };
     let l = essai(queue), suite = ''; if (!l) for (const k of qn.matchAll(/\s(?:de |d'|que je |pour |avant )/g)) { l = essai(queue.slice(0, k.index)); if (l) { suite = queue.slice(/^\s(?:de |d')/.test(k[0]) ? k.index + k[0].length : k.index); break; } }
+    if (!l) for (const k of qn.matchAll(/\s*,\s*/g)) { l = essai(queue.slice(0, k.index)); if (l) { suite = queue.slice(k.index).trim(); break; } } // « …, important » : pour la tâche
+    if (!l) { const k = FORT_APRES.exec(qn); if (k && k.index) { l = essai(queue.slice(0, k.index)); if (l) suite = ', ' + queue.slice(k.index).trim(); } }
     if (!l || PAS_PUIS.test(sans(tete))) return null; return { tete: propre((tete + ' ' + suite).trim()), r: l.r, h: l.q.h || null, dit: l.q.dit || null };
   }
   const HEURE_DE = r => r.h ? r.dit ? { h: HEURES[r.dit] || r.h, flou: 1 } : { h: r.h } : null;
@@ -564,7 +566,7 @@ const Quand = (() => {
   function alleger(phrase, now) {
     const cle = phrase + '|' + Math.floor(now / 6e4); if (memo.has(cle)) return memo.get(cle); if (memo.size > 300) memo.clear();
     let s = phrase.normalize('NFC').replace(/[’`´]/g, "'").replace(/[ \t\u00a0\u202f]+/g, ' ').trim(); const depart = s, extra = {}; s = chiffres(s).replace(/([^.\s])\.$/, (x, a) => /(?:^|[\s,])(?:etc|cf|ex|mme|mr?|dr|st|bd|av|n|[a-z])$/i.test(s.slice(0, -1)) ? x : a);
-    const court = o => { const l = []; if (o.quand) l.push(o.quand); if (o.min) l.push(o.min + ' min'); else if (o.tps) l.push(MOT_T[o.tps]); if (o.nrj) l.push('énergie ' + MOT_N[o.nrj]); if (o.ou) l.push({ maison: 'à la maison', travail: 'au travail', dehors: 'dehors' }[o.ou]); if (o.imp) l.push('important'); if (o.imp === false) l.push('pas important'); if (o.al) extra.al = o.al; if (o.rappel === true) extra.rappel = true; if (o.rappel === false) extra.rappel = false; return l.join(', '); };
+    const court = o => { const l = []; if (o.quand) l.push((o.rappel === true && !o.al && /^(?:tous|toutes|chaque) /i.test(o.quand) ? 'rappelle-moi ' : '') + o.quand); if (o.min) l.push(o.min + ' min'); else if (o.tps) l.push(MOT_T[o.tps]); if (o.nrj) l.push('énergie ' + MOT_N[o.nrj]); if (o.ou) l.push({ maison: 'à la maison', travail: 'au travail', dehors: 'dehors' }[o.ou]); if (o.imp) l.push('important'); if (o.imp === false) l.push('pas important'); if (o.al) extra.al = o.al; if (o.rappel === true) extra.rappel = true; if (o.rappel === false) extra.rappel = false; return l.join(', '); };
     const dits = [], poser = o => ', \u0001' + (dits.push(o) - 1) + '\u0001'; let m;
     // « j'en ai pour 15 minutes à préparer le cadeau » : la durée d'abord, la chose ensuite
     m = /^(.+? (?:min|mn|minutes?|heures?|h|quart d'heure|demi[- ]heure|longtemps)) (?:a|de|pour|d'|avant de) ?(?=[a-z-]+(?:er|ir|re|oir)(?![\w-]))/.exec(sans(s));

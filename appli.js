@@ -1076,6 +1076,33 @@
   function mesurer() { fermer(); reglages(); $('ecran').hidden = !IPHONE; $('vide').firstChild.textContent = 'effacer toutes mes tâches'; sur = false; mot.blur(); $('mesure').hidden = false; $('mesure').scrollTop = 0; }
   let sur = false;
   $('notifs').onclick = async () => { if (!Reveil.possible) return; if (S.notifs && Reveil.permis()) { S.notifs = false; garder(); await Reveil.taire(); reglages(); } else await autoriser(true); };
+  // ---------- le bouton « noter » : une phrase dite à l'écran verrouillé, et elle est dans la liste
+  const sansIphone = () => !Reveil.iphone || !Reveil.ouvrable || !Reveil.possible;
+  $('auvol').onclick = async () => {
+    const v = $('volee'); if (!v.hidden) { v.hidden = true; $('auvol').setAttribute('aria-expanded', false); return; }
+    if (!await Reveil.bouton()) { $('auvol').lastChild.textContent = 'un instant'; if (!(S.notifs && Reveil.permis())) await autoriser(true); try { await Reveil.creerBouton(); } catch (e) { reglages(); $('pourquoi').textContent = 'il faut internet pour créer le bouton. recommence dans un moment.'; return; } }
+    v.hidden = false; $('auvol').setAttribute('aria-expanded', true); $('volcopie').lastChild.textContent = ''; reglages();
+  };
+  $('volcopie').onclick = async () => { const a = await Reveil.bouton(); $('volcopie').lastChild.textContent = a && await Dehors.copier(a) === 'copié' ? 'copiée' : 'pas possible ici'; };
+  $('volote').onclick = async () => { try { await Reveil.oterBouton(); $('volee').hidden = true; $('auvol').setAttribute('aria-expanded', false); } catch (e) { $('pourquoi').textContent = 'il faut internet pour l’enlever.'; return; } reglages(); };
+  // une phrase arrivée se range comme si on venait de l'envoyer, au jour où elle a été dite : « demain », dit hier, c'est aujourd'hui
+  function rangerPhrase({ at, texte }) {
+    const m = texte.replace(/\s+/g, ' ').trim(); if (!m) return []; const quand = new Date(Math.min(at, Date.now())), avant = derniere; derniere = null;
+    const v = viser(m) || rejoint(m); derniere = avant;
+    if (v) { const { t, quoi } = v; for (const x of quoi) { const y = (t.sous || []).find(y => Quand.meme(y.m, x)); if (y) y.f = 0; else (t.sous ??= []).push({ m: Mots.bas(x.replace(/'/g, '’')), f: 0 }); } t.vif = Date.now(); return [t]; }
+    let lus = Quand.couper(m, quand); if (lus.some(x => !x.mot)) lus = [{ mot: m, q: null }]; // mal entendu : on garde la phrase telle quelle
+    return lus.map((lu, k) => { const t = creer(lu, m, {}, null, k); t.depuis = +quand; if (S.taches.some(x => x !== t && x.le === t.le)) t.le += 1 + S.taches.length; return t; });
+  }
+  let releve = false; async function relever() {
+    if (releve || sansIphone()) return; releve = true;
+    try {
+      const l = await Reveil.arrivees(); S.prises ??= []; const neuves = l.filter(x => !S.prises.includes(x.id)); if (neuves.length) {
+        const faites = neuves.flatMap(rangerPhrase); S.prises = [...S.prises, ...neuves.map(x => x.id)].slice(-200); S.vus.arrivee = 1; eteindre(); garder(); vue = ''; if (!ouverte && !cherche) montrer(faites[0]); passer(); if (faites.length) agi(faites.length > 1 ? faites.length + ' tâches notées au vol' : 'notée au vol'); veiller(); }
+      if (l.length) await Reveil.prises(l.map(x => x.id));
+    } catch (e) {} releve = false;
+  }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'noter' && !document.hidden) relever(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) relever(); }); addEventListener('online', () => relever());
   $('poserici').onclick = () => { $('mesure').hidden = true; installer(); };
   $('revoir').onclick = () => { $('fiche').hidden = false; $('fiche').scrollTop = 0; };
   $('fermerf').onclick = () => { $('fiche').hidden = true; };
@@ -1141,6 +1168,7 @@
   $('reprendre').onclick = () => $('fichier').click();
   $('fichier').onchange = async () => { const f = $('fichier').files[0]; if (!f) return; const x = await f.text(), l = Dehors.relire(x); $('fichier').value = ''; $('mesure').hidden = true; l ? accueillir(l, '', Dehors.savoir(x)) : annoncer('ce n’est pas une sauvegarde'); };
   function reglages() {
+    $('auvol').hidden = sansIphone(); if (!$('auvol').hidden) Reveil.bouton().then(a => { $('auvol').lastChild.textContent = a ? 'oui' : 'non'; });
     $('vibre').lastChild.textContent = S.vibre ? 'oui' : 'non'; $('poserici').hidden = !Ecran.propose(); $('notifs').lastChild.textContent = !Reveil.possible ? 'pas ici' : S.notifs && Reveil.permis() ? 'oui' : 'non'; $('pourquoi').textContent = !Reveil.possible ? Reveil.iphone ? 'pour être prévenu appli fermée, ajoute l’appli à l’écran d’accueil et ouvre-la de là.' : 'ce navigateur ne permet pas d’être prévenu appli fermée.' : ''; const k = S.sauve ? Math.floor((Date.now() - S.sauve) / JOUR) : -1; $('sauver').lastChild.textContent = k < 0 ? 'jamais' : k ? 'il y a ' + k + ' j' : 'aujourd’hui';
     const v = etatVoix(); $('voix').lastChild.textContent = v;
     if (aide_) $('pourquoi').textContent = aide_;
@@ -1221,6 +1249,6 @@
   if (S.taches.some(t => t.tuto === 'ex')) { S.taches = S.taches.filter(t => t.tuto !== 'ex'); eteindre(); }
   passer(); montrer(); veiller(); addEventListener('online', confier);
   const venu = () => { if (/#recu=/.test(location.hash)) { const h = location.hash; history.replaceState(null, '', location.pathname + location.search); recevoir(h); } }; addEventListener('hashchange', venu); venu();
-  arriver();
+  arriver(); relever();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('hors-ligne.js').catch(() => {}); // l'appli s'ouvre aussi sans réseau

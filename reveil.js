@@ -24,5 +24,31 @@ const Reveil = (() => {
     } catch (e) { return false; } // sans réseau : on réessaie au prochain changement, ou dès qu'il revient
   }
   async function taire() { try { await ecrire('rappels', []); const a = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); dernier = ''; await ecrire('confie', ''); if (a) { try { await envoyer(a.endpoint, []); } finally { await a.unsubscribe(); } } } catch (e) {} }
-  return { possible, iphone, permis, refuse, demander, confier, taire };
+  /* Le bouton « noter » de l'écran verrouillé : un raccourci envoie la phrase au serveur, qui la ferme avec notre clé et nous fait signe.
+     Le code sert à déposer, « lire » à prendre : celui qui a l'adresse du bouton peut ajouter une phrase, jamais en lire une. */
+  const b64 = x => btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), hasard = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+  const boite = async (n, x) => { const r = await fetch(SERVEUR + '/boite', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: n.code, lire: n.lire, ...x }) }); if (!r.ok) throw Object.assign(new Error('serveur ' + r.status), { status: r.status }); return r.json(); };
+  const ouvrable = !!(window.crypto && crypto.subtle && window.indexedDB), adresse = n => SERVEUR + '/noter/' + n.code;
+  const ici = async () => { try { return permis() ? (await abonnement()).endpoint : ''; } catch (e) { return ''; } };
+  const relier = async n => { const endpoint = await ici(); await boite(n, { faire: 'relier', pub: n.pub, endpoint }); n.endpoint = endpoint; await ecrire('noter', n); };
+  /** l'adresse à mettre dans le raccourci, ou null */
+  async function bouton() { try { const n = await lire('noter'); return n ? adresse(n) : null; } catch (e) { return null; } }
+  async function creerBouton() {
+    let n = await lire('noter'); if (!n) { const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']); n = { code: hasard(16), lire: hasard(32), pub: b64(await crypto.subtle.exportKey('raw', k.publicKey)), priv: k.privateKey }; }
+    await relier(n); return adresse(n);
+  }
+  async function oterBouton() { const n = await lire('noter'); if (!n) return; await boite(n, { faire: 'delier' }); await ecrire('noter', undefined); }
+  async function rouvrir(n, x) {
+    const EC = { name: 'ECDH', namedCurve: 'P-256' }, elle = await crypto.subtle.importKey('raw', octets(x.e), EC, false, []), k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', await crypto.subtle.deriveBits({ name: 'ECDH', public: elle }, n.priv, 256)), 'AES-GCM', false, ['decrypt']);
+    return { id: x.id, at: x.at, texte: new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: octets(x.iv) }, k, octets(x.c))) };
+  }
+  /** les phrases arrivées : [{ id, at, texte }], celles que le téléphone a déjà reçues et celles qui attendent encore */
+  async function arrivees() {
+    const n = await lire('noter'); if (!n) return []; const l = new Map((await lire('arrivees') || []).map(x => [x.id, x]));
+    try { const { phrases } = await boite(n, {}); for (const x of phrases) if (!l.has(x.id)) try { l.set(x.id, await rouvrir(n, x)); } catch (e) { l.set(x.id, { id: x.id, at: x.at, texte: '' }); } if (await ici() !== n.endpoint) await relier(n); } catch (e) { if (e.status === 404) try { await relier(n); } catch (_) {} } // sans réseau : celles d'ici suffisent
+    return [...l.values()].sort((a, b) => a.at - b.at);
+  }
+  /** rangées dans la liste : plus rien n'en reste ailleurs */
+  async function prises(ids) { dernier = ''; const n = await lire('noter'); await ecrire('arrivees', (await lire('arrivees') || []).filter(x => !ids.includes(x.id))); await ecrire('confie', ''); if (n) await boite(n, { prises: ids }); }
+  return { ouvrable, bouton, creerBouton, oterBouton, arrivees, prises, possible, iphone, permis, refuse, demander, confier, taire };
 })();

@@ -27,7 +27,7 @@
     const l = items.map(net).filter(Boolean); if (l.length < 2) return null;
     const lu = { ...Q.lire([titre, ...attr].join(', '), now) };
     // un jour ou un lieu dit avec un des morceaux (« …, du café demain ») vaut pour toute la liste
-    l.forEach((x, k) => { const d = Q.lire(x, now); if (!lu.q && d.q && d.mot && !d.seul) { lu.q = d.q; if (d.r) lu.r = d.r; l[k] = d.mot; } if (!lu.ou && d.ou && d.mot && !d.seulOu) { lu.ou = d.ou; l[k] = d.mot; } });
+    l.forEach((x, k) => { if (verbe(x) && l.some((y, i) => i !== k && verbe(y))) return; const d = Q.lire(x, now); if (!lu.q && d.q && d.mot && !d.seul) { lu.q = d.q; if (d.r) lu.r = d.r; l[k] = d.mot; } if (!lu.ou && d.ou && d.mot && !d.seulOu) { lu.ou = d.ou; l[k] = d.mot; } });
     return { ...lu, sous: l.map(x => x.replace(/'/g, '’')) };
   }
   // un groupe : un premier morceau, et ce qui le suit sans verbe à lui

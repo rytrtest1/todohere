@@ -34,8 +34,8 @@ async function noter() {
         if (!fin.faites) { dire.push(fin.entre ? { titre: 'laquelle ? ' + fin.entre.join(', '), corps: 'RIEN N’EST COCHÉ', le: x.id } : { titre: 'pas dans ta liste : ' + x.texte, corps: 'RIEN N’EST COCHÉ', le: x.id }); continue; }
         const soir = new Date(x.at).setHours(24, 0, 0, 0); let reste = '';
         for (const { t, x: s } of fin.faites) {
-          if (s) { s.f = 1; const n = t.sous.filter(y => !y.f).length; if (n) { reste = t.mot + ', reste ' + n; continue; } }
-          t.fait = 1; rappels = rappels.filter(y => y.le !== t.le || t.r && y.at >= soir);
+          if (s) { s.f = 1; rappels = rappels.filter(y => y.le !== s.le); const n = t.sous.filter(y => !y.f).length; if (n) { reste = t.mot + ', reste ' + n; continue; } }
+          t.fait = 1; rappels = rappels.filter(y => y.le !== t.le && !String(y.le).startsWith(t.le + '/') || t.r && y.at >= soir);
         }
         dire.push({ titre: 'fait : ' + fin.faites.map(({ t, x: s }) => s ? s.m : t.mot).join(', '), corps: reste.toUpperCase(), le: x.id }); continue;
       }

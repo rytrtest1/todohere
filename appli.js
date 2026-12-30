@@ -725,6 +725,8 @@
   // ce qu'on va y mettre, tel que compris : « appeler le traiteur, vendredi 10 h »
   const direPas = (l, lu) => l.map(m => { const x = { ...pasDe(m), ...lu }, v = comme_(x, { le: 0 }), n = new Date(); return x.m + (x.q ? ', ' + Quand.direTout(v, n) : '') + (prochain(v, n) ? ', ça sonnera' : ''); }).join(', ');
   // « lait », puis « eau », puis « pain » : des mots nus, l'un après l'autre. Ils se rejoignent dans une seule liste, et un mot les sépare.
+  // « 60 ans de papa : louer une sono » : la tâche existe déjà, ça s'y ajoute. Un mot les sépare si ce n'était pas voulu.
+  const dansCelle = v => { if (ouverte || S.taches.some(t => t.tuto && !t.fait)) return null; const x = Quand.dansTache(v, S.taches, new Date()); return x && { ...x, nomme: true }; };
   function rejoint(v) {
     if (ouverte) return null;
     const now = new Date(), c = Quand.courses(v, now); if (!c) return null;
@@ -760,7 +762,7 @@
     pret(); const v = entendu; if (PENDU.test(v) || !encours || dejaFait(v)) return; const lu = seule_(v), vis = lu && lu.mot; if (!vis || pareil(vis, mot.value.trim())) return;
     const dit = ['ou', 'tps', 'min', 'nrj', 'imp', 'rappel'].filter(k => k in lu); if (!dit.length && !lu.q && !lu.sans && !lu.al) return;
     // seule, elle doit se relire pareil : sinon on n'y touche pas
-    const re = seule_(vis); if (!re || !pareil(re.mot, vis) || re.q || 'rappel' in re) return; if (!plusRien && (derniere && repond(v, derniere, new Date()) || viser(v) || rejoint(v))) return;
+    const re = seule_(vis); if (!re || !pareil(re.mot, vis) || re.q || 'rappel' in re) return; if (!plusRien && (derniere && repond(v, derniere, new Date()) || viser(v) || rejoint(v) || dansCelle(v))) return;
     const pris = Object.fromEntries(dit.map(k => [k, lu[k]])); if (lu.q || lu.sans) { pris.q = lu.q ? heure_ && !lu.q.h ? { ...lu.q, h: heure_ } : lu.q : null; pris.r = lu.r || null; } if (lu.al) { pris.al = lu.al; pris.rappel ??= true; }
     pas_(); ecrits[ecrits.length - 1].descente = 1; const apres = { ...pris, ...choix }; if ('q' in choix && !('r' in choix)) Object.assign(apres, Quand.changer({ q: pris.q, r: pris.r }, choix.q));
     descendue = { v, vis, base: { ...choix }, dites: { ...dites }, disait: { ...disait }, choix: apres }; plusRien = true; salve = 0; const avant = [...$('moment').children].filter(x => x.classList.contains('choisi') && !x.classList.contains('devine'));
@@ -780,7 +782,7 @@
   function pret() {
     fleche();
     if (cherche) { const q = mot.value.trim(), n = q ? miennes_().filter(t => trouve(t, q)).length : 0; $('gris').classList.remove('vu'); encours = null; $('dessus').classList.remove('ecrit'); $('ok').classList.remove('vu'); $('micro').classList.remove('cache'); dire('', q ? n ? n + (n > 1 ? ' trouvées' : ' trouvée') : 'rien trouvé' : ''); return; }
-    const now = new Date(), v = entendu = entendre(), fin = v ? dejaFait(v) : null, r_ = v && !fin && derniere && !plusRien ? repond(v, derniere, now) : null, plein = v && !fin && !r_ && !plusRien ? viser(v) || rejoint(v) : null, lus = v && !fin && !r_ && !plein ? Quand.couper(v, now) : [], lu_ = lus.length === 1 ? lus[0] : lus.length ? commun(lus) : v && !fin && !plein ? Quand.lire(v, now) : {}; let lu = lu_, r = r_;
+    const now = new Date(), v = entendu = entendre(), fin = v ? dejaFait(v) : null, r_ = v && !fin && derniere && !plusRien ? repond(v, derniere, now) : null, plein = v && !fin && !r_ && !plusRien ? viser(v) || rejoint(v) || dansCelle(v) : null, lus = v && !fin && !r_ && !plein ? Quand.couper(v, now) : [], lu_ = lus.length === 1 ? lus[0] : lus.length ? commun(lus) : v && !fin && !plein ? Quand.lire(v, now) : {}; let lu = lu_, r = r_;
     $('dessus').classList.toggle('ecrit', !!v || !!choisies); $('ok').classList.toggle('vu', !!v); $('micro').classList.toggle('cache', !!v); // dès le premier mot dicté, on peut envoyer sans attendre
     $('gris').classList.remove('vu'); if (!v) { choix = {}; disait = {}; }
     // le dernier qui parle a raison : un signe touché, puis « une heure » dit ensuite, c'est une heure
@@ -1087,7 +1089,7 @@
       un(qui);
       mot.value = S.brouillon = ''; pret(); garder(); const att = Quand.attend(qui); if (ouverte) { ouverte.relire(); if (att) demanderHeure(qui); return; } if (!qui.q) dates = false; placer(qui); if (att) demanderHeure(qui); return;
     }
-    delaisser(); const vise = !suivi && (viser(m) || rejoint(m));
+    delaisser(); const vise = !suivi && (viser(m) || rejoint(m) || dansCelle(m));
     if (vise) { // dans la liste d'une tâche qui existe déjà
       const { t, quoi, seule, nu, c } = vise, l = [], avant = { mot: t.mot, sous: t.sous };
       const pris = (t.sous || []).filter(y => y.f && quoi.some(x => Quand.meme(y.m, pasDe(x).m))); pris.forEach(y => { y.f = 0; }); // déjà prise la dernière fois : elle se décoche
@@ -1097,7 +1099,8 @@
         mot.value = S.brouillon = ''; pret(); garder(); vue = ''; placer(t); if (!quoi.length) return;
         revenirSur(seule ? 'courses' : 'dans ' + t.mot, t, () => { pris.forEach(y => { y.f = 1; }); if (seule) { t.mot = avant.mot; delete t.sous; } else t.sous = t.sous.filter(x => !l.includes(x)); if (t.sous && !t.sous.length) delete t.sous; const lu = c.items.length > 1 ? { ...c.lu, mot: 'courses', sous: c.items } : c.lu; derniere = creer(lu, m, {}, null, 0); derniere.le = Date.now() - 1e6; }, 'séparer'); return;
       }
-      mot.value = S.brouillon = ''; pret(); garder(); vue = ''; if (ouverte && ouverte.t === t) ouverte.relire(); else { fermer(); placer(t); } agi('ajouté'); return;
+      mot.value = S.brouillon = ''; pret(); garder(); vue = ''; if (ouverte && ouverte.t === t) ouverte.relire(); else { fermer(); placer(t); } agi('ajouté'); if (l.some(x => prochain(comme_(x, t), new Date()))) { frisson(); autoriser(); }
+      if (vise.nomme) revenirSur('dans ' + t.mot, t, () => { pris.forEach(y => { y.f = 1; }); t.sous = t.sous.filter(x => !l.includes(x)); if (!t.sous.length) delete t.sous; const n = new Date(), k_ = Quand.couper(m, n); k_.forEach((lu, k) => { derniere = creer(lu.mot ? lu : { mot: m, q: null }, m, {}, null, k); }); garder(); vue = ''; montrer(derniere); }, 'séparer'); return;
     }
     // « important », « demain » tout seuls, sans rien à compléter : il manque la tâche, la phrase attend
     { const x = Quand.couper(m, new Date()); if (x.length === 1 && (!x[0].mot || x[0].seul && x[0].q) && !(x[0].sous || []).length) { annoncer('dis aussi ce qu’il y a à faire', 4000); mot.focus(); return; } }
@@ -1171,7 +1174,7 @@
   function rangerPhrase({ at, texte }) {
     const m = texte.replace(/\s+/g, ' ').trim(); if (!m) return []; const quand = new Date(Math.min(at, Date.now())), avant = derniere;
     const fin = S.taches.some(t => t.tuto && !t.fait) ? null : Quand.fini(m, S.taches.filter(t => !t.fait && !t.tuto)); if (fin) { if (fin.faites) { cocherDites(fin.faites, +quand); return fin.faites.map(f => ({ fait: direFaites([f]) })); } return []; }
-    derniere = null; const v = viser(m) || rejoint(m); derniere = avant;
+    derniere = null; const v = viser(m) || rejoint(m) || !S.taches.some(t => t.tuto && !t.fait) && Quand.dansTache(m, S.taches, quand); derniere = avant;
     if (v) { const { t, quoi } = v; for (const x of quoi) { const y = (t.sous || []).find(y => Quand.meme(y.m, x)); if (y) y.f = 0; else (t.sous ??= []).push(v.lu ? { ...pasDe(x, quand), ...v.lu } : pasDe(x, quand)); } t.vif = Date.now(); return [t]; }
     let lus = Quand.couper(m, quand); if (lus.some(x => !x.mot)) lus = [{ mot: m, q: null }]; // mal entendu : on garde la phrase telle quelle
     return lus.map((lu, k) => { quandDit = quand; const t = creer(lu, m, {}, null, k); quandDit = null; t.depuis = +quand; if (S.taches.some(x => x !== t && x.le === t.le)) t.le += 1 + S.taches.length; return t; });

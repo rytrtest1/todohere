@@ -39,7 +39,15 @@ async function noter() {
         }
         dire.push({ titre: 'fait : ' + fin.faites.map(({ t, x: s }) => s ? s.m : t.mot).join(', '), corps: reste.toUpperCase(), le: x.id }); continue;
       }
-      const q = new Date(x.at), l = Quand.couper(x.texte, q).filter(y => y.mot).map(y => ({ ...y, mot: Mots.bas(y.mot), r: y.r || null, depuis: x.at, le: x.at }));
+      const q = new Date(x.at); if (liste) { // « ajoute du lait aux courses », « 60 ans de papa : louer une sono »
+        const a = Quand.ajout(x.texte); let v = null, plus = {}; if (a && a.a) { let t = Quand.trouver(a.a, liste); if (!t) { const lu = Quand.lire(a.a, q); if (lu.mot && !lu.r && (t = Quand.trouver(lu.mot, liste))) for (const k of ['q', 'al', 'rappel']) if (lu[k]) plus[k] = lu[k]; } if (t) v = { t, quoi: a.quoi }; } else if (!a) v = Quand.dansTache(x.texte, liste, q);
+        if (v) {
+          let sonne = false; const pas = v.quoi.map(m => { const lu = Quand.lire(m, q), y = lu.mot && !lu.r ? { ...lu, ...plus } : { mot: m, ...plus }; return { ...y, mot: Mots.bas(y.mot), r: null, sous: undefined, depuis: x.at }; });
+          for (const y of pas) { const le = v.t.le + '/' + y.mot, deja = (v.t.sous ??= []).find(z => Quand.meme(z.m, y.mot)); if (deja) deja.f = 0; else v.t.sous.push({ m: y.mot, f: 0, le }); const d = Quand.rappel(y, q); if (d && +d > Date.now()) { rappels = [...rappels, { at: +d, le, titre: y.mot, corps: v.t.mot }]; sonne = true; } }
+          dire.push({ titre: 'ajouté : ' + pas.map(y => y.mot).join(', '), corps: [pas.length === 1 && pas[0].q ? Quand.direTout(pas[0], new Date()).toUpperCase() : '', sonne ? 'ÇA SONNERA' : '', 'dans ' + v.t.mot].filter(Boolean).join(', '), le: x.id }); continue;
+        }
+      }
+      const l = Quand.couper(x.texte, q).filter(y => y.mot).map(y => ({ ...y, mot: Mots.bas(y.mot), r: y.r || null, depuis: x.at, le: x.at }));
       if (l.length) { titre = 'noté : ' + l.map(y => y.mot + (y.sous ? ' : ' + y.sous.join(', ') : '')).join(' ; '); if (l.length === 1) corps = [l[0].q ? Quand.direTout(l[0], new Date()) : '', l[0].imp ? 'important' : ''].filter(Boolean).join(', '); }
       for (const y of l) { if (liste) liste.push({ le: 'v' + x.id, mot: y.mot, ...(y.q && { q: { j: y.q.j } }), ...(y.r && { r: 1 }), ...(y.sous && { sous: y.sous.map(m => ({ m, f: 0 })) }) }); const d = Quand.rappel(y, new Date(x.at)); if (d && +d > Date.now()) { rappels = [...rappels, { at: +d, le: 'v' + x.id, titre: y.mot, corps: '' }]; corps = [corps, 'ça sonnera'].filter(Boolean).join(', '); } } } catch (_) {}
     dire.push({ titre, corps: corps.toUpperCase(), le: x.id }); }

@@ -162,20 +162,23 @@
   const fond = x => { const v = verbe(net(x)); return { v: tete_(x), l: [...new Set(jetons(v ? net(x).slice(v.length) : x).map(pied))] }; };
   const pareilMot = (a, b) => a === b || a.length > 4 && b.length > 4 && (a.startsWith(b) || b.startsWith(a)) && Math.abs(a.length - b.length) < 3;
   /** la tâche dont on dit le nom, en entier ou presque. Un seul mot d'un long nom (« papa ») ne suffit pas, et deux tâches possibles, c'est aucune. */
+  const APPEL = /^(?:appeler|rappeler|telephoner|contacter|repondre|ecrire|voir|inviter|remercier|relancer|payer|envoyer)$/, projet = t => { const b = fond(t.mot); return !!(t.sous && t.sous.length) || !APPEL.test(b.v || '') && (b.l.length > 1 || !b.v || /^(?:preparer|organiser|planifier|prevoir|refaire|renover)$/.test(b.v)); }; // « appeler maman » n'est pas l'endroit où ranger « maman : trouver un cadeau »
   function nommee(nom, taches, sure) {
     const a = fond(nom); if (!a.l.length || a.l.length > 8) return null;
-    const l = taches.filter(t => !t.fait && !t.tuto).map(t => { const b = fond(t.mot); if (a.v && b.v && a.v !== b.v && !PLEIN.test(a.v)) return null; if (!a.l.every(x => b.l.some(y => pareilMot(x, y)))) return null; const n = a.l.length / Math.max(1, b.l.length); return n === 1 || !sure && n >= .5 && a.l.some(x => pareilMot(x, b.l[0])) ? { t, n } : null; }).filter(Boolean).sort((x, y) => y.n - x.n);
+    const l = taches.filter(t => !t.fait && !t.tuto).map(t => { const b = fond(t.mot); if (a.v && b.v && a.v !== b.v && !PLEIN.test(a.v) || !a.v && APPEL.test(b.v || '') && !(t.sous && t.sous.length)) return null; if (!a.l.every(x => b.l.some(y => pareilMot(x, y)))) return null; const n = a.l.length / Math.max(1, b.l.length); return n === 1 || !sure && n >= .5 && a.l.some(x => pareilMot(x, b.l[0])) ? { t, n } : null; }).filter(Boolean).sort((x, y) => y.n - x.n);
     return !l.length || l[1] && l[1].n === l[0].n ? null : l[0].t;
   }
   /** { t, quoi: ['louer une sono'] }, ou null. Trois façons : « X : … », « pour X, … », « … pour X » */
   function dansTache(phrase, taches, now) {
     const s = net(phrase.normalize('NFC').replace(/[’`´]/g, "'")); if (s.length > 300 || /\n/.test(phrase)) return null; let m, t = null, reste = '';
     if ((m = /^(.{3,60}?)\s*:\s+(.+)$/.exec(s)) && !/\d$/.test(m[1])) { t = nommee(m[1], taches); reste = m[2]; }
-    else if ((m = /^pour (.{3,60}?)(?:\s*,\s*|\s+)(?:(?:il |y )?(?:me |nous )?faut(?: que je| qu'on)?|je dois|on doit|penser à|pense à|faudra(?:it)?)\s+(.+)$/i.exec(s)) || (m = /^pour (.{3,60}?)\s*,\s*(.+)$/i.exec(s))) { t = nommee(m[1], taches); reste = m[2]; }
+    else if ((m = /^pour (.{3,60}?)(?:\s*,\s*|\s+)(?:(?:il |y )?(?:me |nous )?faut(?: que je| qu'on)?|je dois|on doit|penser à|pense à|faudra(?:it)?)\s+(.+)$/i.exec(s)) || (m = /^pour (.{3,60}?)\s*,\s*(.+)$/i.exec(s))) { t = nommee(m[1], taches.filter(projet)); reste = m[2]; }
     else if (verbe(s) && (m = /^(.+?)\s+pour ((?:le |la |les |l'|mon |ma |mes |notre |nos |son |sa |ses ).{3,60})$/i.exec(s))) {
       // « trouver un DJ pour les 60 ans de papa demain » : ce qui suit le nom est pour l'étape
       let nom = m[2], fin = ''; const lu = Q.lire(nom, now); if (lu.mot && lu.mot !== nom && !lu.r) { nom = lu.mot; fin = ' ' + net(m[2]).slice(lu.mot.length).trim(); if (!m[2].toLowerCase().startsWith(lu.mot.toLowerCase())) return null; }
-      const x = nommee(nom, taches, true); if (x && (x.sous && x.sous.length || fond(x.mot).l.length > 1)) { t = x; reste = m[1] + fin; if (!verbe(m[1]) || !fond(m[1]).l.length) return null; } }
+      const x = nommee(nom, taches.filter(projet), true); if (x) { t = x; reste = m[1] + fin; if (!verbe(m[1]) || !fond(m[1]).l.length) return null; } }
+    // dicté, sans virgule : « pour les 60 ans de papa louer une sono »
+    if (!t && /^pour /i.test(s)) { const w = s.split(' '); for (let k = 2; k < w.length - 1 && !t; k++) if (verbe(w.slice(k).join(' '))) { t = nommee(w.slice(1, k).join(' '), taches.filter(projet), true); reste = w.slice(k).join(' '); } }
     if (!t || !reste) return null; const quoi = [];
     // « , vendredi » précise ce qui est juste avant
     for (const x of etDernier(decoupe(reste))) { const lu = Q.lire(x, now); if (lu.mot && !precise(x, now)) quoi.push(x.replace(/^(?:du |de la |des |de l')(?=\S)/i, '')); else if (quoi.length) quoi[quoi.length - 1] += ', ' + x; else return null; }

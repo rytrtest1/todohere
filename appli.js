@@ -149,7 +149,7 @@
     po.type = 'button'; po.className = 'jeter'; po.innerHTML = POUBELLE; po.setAttribute('aria-label', 'supprimer'); po.onclick = e => { e.stopPropagation(); supprimer(t); };
     // en triant : pourquoi elle est là, ou pourquoi elle est cachée. Blanc si c'est dit, gris si c'est supposé
     const avecSigne = (x, k, m) => { x.innerHTML = { tps: HORLOGE, ou: REPERE, nrj: ECLAIR }[k] || ''; x.append(m); return x; }, signesTri = (t, g) => { { const p = seulesIci(t); if (grise || p && !p.jour) return []; } /* ses étapes sont là pour elles-mêmes : la durée de l'ensemble n'y dit rien */ return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj']].filter(Boolean); };
-    li.append(b, d, sg, ev, po); li.dataset.le = grise ? grise.le : t.le; const depliee = () => !!grise || montrees(t), etalees = () => grise ? grise.pas.filter(x => (t.sous || []).includes(x) && (!x.f || Date.now() - x.f < 800)) : aMontrer(t);
+    li.append(b, d, sg, ev, po); li.dataset.le = grise ? grise.le : t.le; li.tache = t; const depliee = () => !!grise || montrees(t), etalees = () => grise ? grise.pas.filter(x => (t.sous || []).includes(x) && (!x.f || Date.now() - x.f < 800)) : aMontrer(t);
     const la = () => ouverte && ouverte.t === t;
     const date = () => {
       const n = new Date(), r = prochain(t, n), o = la();
@@ -257,7 +257,7 @@
     let portee = null;
     function porter(r, x, libre) {
       let attente, x0, y0;
-      const debut = p => { clearTimeout(attente); if (!libre() || (t.sous || []).length < 2) return; x0 = p.clientX; y0 = p.clientY; attente = setTimeout(() => {
+      const debut = p => { clearTimeout(attente); if (!libre() || !(t.sous || []).length) return; x0 = p.clientX; y0 = p.clientY; attente = setTimeout(() => {
         if (!r.isConnected || !libre() || portee) return; if (champ && champ.value.trim()) ajouter(), etapes(); poserLigne(null); const R = rangees(), l = t.sous, i = l.indexOf(x), n = x.d ? 1 : finDe(l, x) - i; if (!r.isConnected || i < 0) return;
         const bloc = R.slice(i, i + n), autres = R.filter(y => !bloc.includes(y)), H = bloc.reduce((a, y) => a + y.offsetHeight, 0); let c = R[0].offsetTop; const haut = autres.map(y => { const a = c; c += y.offsetHeight; return a; });
         portee = { r, bloc, autres, haut, H, vrai: autres.map(y => y.offsetTop), h0: r.offsetTop, n0: i, v: i, d0: x.d ? 1 : 0, d: x.d ? 1 : 0, sy: $('liste').scrollTop, bas: c, g0: x.d ? mere(x) : null }; bloc.forEach((y, k) => { y.classList.add('portee'); y.classList.toggle('p1', !k); y.classList.toggle('pz', k === n - 1); y.style.setProperty('--k', k ? '26px' : '0px'); }); so.classList.add('porte'); frisson(); range();
@@ -265,6 +265,10 @@
       const suit = p => {
         if (!portee) { if (Math.hypot(p.clientX - x0, p.clientY - y0) > 9) clearTimeout(attente); return; } if (portee.r !== r) return; const T = portee, L = $('liste'), b = L.getBoundingClientRect();
         if (p.clientY < b.top + 40) L.scrollTop -= 7; else if (p.clientY > b.bottom - 70) L.scrollTop += 7;
+        const C = li.getBoundingClientRect(), hors = !t.tuto && (p.clientY < Math.max(C.top, b.top) - 4 || p.clientY > Math.min(C.bottom, b.bottom) + 4);
+        if (hors !== !!T.dehors) { T.dehors = hors; li.classList.toggle('sort', hors); frisson(); clearTimeout(souffle); $('lu').classList.remove('souffle'); dire('', hors ? 'une tâche à part' : ''); T.v = -1;
+          if (hors) { const f = T.flotte = document.createElement('div'); f.className = 'flotte'; f.innerHTML = r.querySelector('.coche').innerHTML; const m = document.createElement('span'); m.textContent = x.m + (T.bloc.length > 1 ? '  ↳ ' + (T.bloc.length - 1) : ''); f.append(m); $('appli').append(f); } else if (T.flotte) { T.flotte.remove(); T.flotte = null; } T.bloc.forEach(y => { y.style.opacity = hors ? 0 : ''; }); }
+        if (hors) { T.flotte.style.top = p.clientY - $('appli').getBoundingClientRect().top + 'px'; T.autres.forEach((y, k) => { y.style.transform = 'translateY(' + (T.haut[k] - T.vrai[k]) + 'px)'; }); return; }
         const dx = p.clientX - x0, premier = T.haut.length ? T.haut[0] : 0, dy = Math.max(premier - T.h0 - 10, Math.min(T.bas - T.h0 + 10, p.clientY - y0 + L.scrollTop - T.sy)), h = T.h0 + dy, A = T.autres;
         let v = A.filter((y, k) => T.haut[k] + y.offsetHeight / 2 < h).length, d = T.d0 ? dx < -20 ? 0 : 1 : dx > 20 ? 1 : 0; if (!v) d = 0;
         if (!d && A[v] && A[v].x.d) { let a = v; while (a && A[a].x.d) a--; let z = v; while (z < A.length && A[z].x.d) z++; const fin = z < A.length ? T.haut[z] : T.bas; v = T.g0 === A[a].x || h > (T.haut[a] + fin) / 2 ? z : a; } // on ne coupe pas une sous-tâche de ce qu'elle contient
@@ -272,8 +276,9 @@
         if (v !== T.v || d !== T.d || !T.pose) { if (T.pose) S.vibre && navigator.vibrate ? navigator.vibrate(6) : 0; T.pose = 1; T.v = v; T.d = d; A.forEach((y, k) => { y.style.transform = 'translateY(' + (T.haut[k] + (k >= v ? T.H : 0) - T.vrai[k]) + 'px)'; }); }
       };
       const lacher = e => {
-        clearTimeout(attente); if (!portee || portee.r !== r) return; const T = portee; portee = null; if (e.cancelable && e.type === 'touchend') e.preventDefault(); sourd = Date.now() + 350;
+        clearTimeout(attente); if (!portee || portee.r !== r) return; const T = portee; portee = null; li.classList.remove('sort'); if (T.flotte) T.flotte.remove(); T.bloc.forEach(y => { y.style.opacity = ''; }); if (e.cancelable && e.type === 'touchend') e.preventDefault(); sourd = Date.now() + 350;
         const la_ = r.getBoundingClientRect(), change = T.v !== T.n0 || T.d !== T.d0; so.classList.remove('porte'); T.autres.concat(T.bloc).forEach(y => { y.style.transform = y.style.left = ''; y.classList.remove('portee'); });
+        if (T.dehors) { dire('', ''); if (e.type !== 'touchcancel') return void sortir(t, x); return etapes(); }
         if (change) { const l = T.autres.map(y => y.x), b = T.bloc.map(y => y.x); b.forEach((y, k) => { if (k || T.d) y.d = 1; else delete y.d; }); l.splice(T.v, 0, ...b); t.sous = l; for (const m of l) if (!m.d) { const c = l.slice(l.indexOf(m) + 1, finDe(l, m)); if (c.length) m.f = c.every(y => y.f) ? m.f || Date.now() : 0; } su('etapes'); garderEtapes(); etapes(); }
         const y = rangees().find(y => y.x === x); if (y && !calme) { const z = y.getBoundingClientRect(), k = rangees().indexOf(y); rangees().slice(k, k + T.bloc.length).forEach(q => q.animate([{ transform: 'translate(' + (q === y ? la_.left - z.left : 0) + 'px,' + (la_.top - z.top) + 'px)' }, { transform: 'none' }], VITE)); }
       };
@@ -398,13 +403,39 @@
     const G = []; l.forEach(t => { const x = Quand.rangee(Quand.vue(t).q, now), k = x.k + x.nom, d = G[G.length - 1]; if (d && d.k === k) d.l.push(t); else G.push({ k, l: [t] }); });
     return G.flatMap(({ l }) => { const p = l.filter(t => t.rj != null).sort((a, b) => a.rj - b.rj); if (!p.length) return l; l.forEach((t, i) => { if (t.rj != null) return; p.splice(i ? p.indexOf(l[i - 1]) + 1 : 0, 0, t); }); return p; });
   }
+  // Entre deux tâches, celle qu'on tient change de place. Posée sur une autre, le temps d'un instant, elle entre dedans.
+  const BORD = 11;
+  function porterDans(T, dy) {
+    const { li, i, autour } = T, D = T.haut[i] + dy + T.h / 2, n = autour.length; li.style.transform = 'translateY(' + dy + 'px)'; T.loin = Math.max(T.haut[0] - T.haut[i] - dy, T.haut[i] + dy - T.haut[n - 1], 0);
+    const decal = (k, v) => k < i && k >= v ? T.h : k > i && k <= v ? -T.h : 0, rang = j => j < i ? j : j + 1; let v = T.vers; // j : sa place parmi les autres ; k : sa place de départ
+    for (;;) {
+      const a = v > 0 ? rang(v - 1) : -1, b = v < n - 1 ? rang(v) : -1;
+      if (a >= 0 && D < T.haut[a] + decal(a, v) + BORD) v--; else if (b >= 0 && D > T.bas[b] + decal(b, v) - BORD) v++; else break;
+    }
+    if (v !== T.vers) { T.vers = v; autour.forEach((x, k) => { if (x !== li) { const e = decal(k, v); x.style.transform = e ? 'translateY(' + e + 'px)' : ''; } }); }
+    const sur = T.tous.find(o => { const e = o.k >= 0 ? decal(o.k, v) : 0, m = T.dans === o.x ? 4 : BORD; return D > o.haut + e + m && D < o.bas + e - m; }), c = sur && sur.x.tache !== T.t && !sur.x.tache.fait && !sur.x.tache.tuto && !T.t.tuto ? sur.x : null;
+    if (c === T.cand) return; clearTimeout(T.att); T.cand = c; quitterDans(T);
+    if (c) T.att = setTimeout(() => { if (tenue !== T) return; if (T.t.r) return dire('', 'ce qui revient reste à part'); T.dans = c; c.classList.add('accueille'); li.classList.add('dedans'); frisson(); clearTimeout(souffle); $('lu').classList.remove('souffle'); dire(c.tache.mot, 'dedans'); }, 260);
+  }
+  function quitterDans(T) { if (T.dans) { T.dans.classList.remove('accueille'); T.li.classList.remove('dedans'); T.dans = null; } dire('', ''); if (mot.value.trim()) pret(); }
+  // une tâche devient la sous-tâche d'une autre, avec son jour, son rappel et ce qu'elle contient ; et l'inverse
+  const CHAMPS = ['q', 'al', 'rappel', 'depuis', 'sonne', 'encore', 'tps', 'min', 'ou', 'nrj', 'imp'];
+  function entrer(t, dans) {
+    const x = { m: t.mot, f: 0 }; for (const k of CHAMPS) if (t[k]) x[k] = t[k]; dans.sous = [...(dans.sous || []), x, ...(t.sous || []).map(y => ({ ...y, d: 1 }))]; dans.vif = Date.now();
+    S.taches = S.taches.filter(y => y !== t); if (choisies) { choisies.delete(t.le); if (!choisies.size) delaisser(); } if (derniere === t) derniere = null; garder(); vue = ''; montrer(); agi('dans ' + dans.mot);
+  }
+  function sortir(t, x) {
+    const s = t.sous, i = s.indexOf(x); let n = 1; if (!x.d) while (i + n < s.length && s[i + n].d) n++; const [, ...l] = s.splice(i, n); if (!s.length) delete t.sous; else if (s[0].d) delete s[0].d;
+    const y = { mot: x.m, dit: x.m, q: null, r: null, le: Date.now(), fait: null }; for (const k of CHAMPS) if (x[k]) y[k] = x[k]; y.depuis ??= y.le; if (l.length) y.sous = l.map(({ d, ...z }) => z);
+    S.taches.splice(S.taches.indexOf(t) + 1, 0, y); fermer(); garder(); vue = ''; montrer(y); agi('une tâche à part'); return y;
+  }
   function tenir(li, t) {
     let attente, x0, y0;
     const debut = (e, p) => {
       clearTimeout(attente); if (ouverte || cherche || t.fait || t.tuto === 'ex' || e.target.closest('.son') && !choisies) return; x0 = p.clientX; y0 = p.clientY;
       attente = setTimeout(() => {
         if (!li.isConnected || ouverte || tenue) return; const now = new Date(), k = cleRang(t, now), autour = dates ? [...$('liste').children].filter(x => !x.classList.contains('part')) : [...$('liste').children].filter(x => { const y = S.taches.find(z => z.le == x.dataset.le); return y && !y.fait && cleRang(y, now) === k; });
-        frisson(); tenue = { li, t, autour, y0, i: autour.indexOf(li), vers: autour.indexOf(li), h: li.offsetHeight, haut: autour.map(x => x.offsetTop), bas: autour.map(x => x.offsetTop + x.offsetHeight), sy: $('liste').scrollTop, bouge: false, loin: 0, neuve: !(choisies && choisies.has(t.le)) };
+        frisson(); tenue = { li, t, autour, y0, i: autour.indexOf(li), vers: autour.indexOf(li), h: li.offsetHeight, haut: autour.map(x => x.offsetTop), bas: autour.map(x => x.offsetTop + x.offsetHeight), sy: $('liste').scrollTop, bouge: false, loin: 0, tous: dates ? [] : [...$('liste').children].filter(x => x !== li && x.tache && x.offsetHeight).map(x => ({ x, haut: x.offsetTop, bas: x.offsetTop + x.offsetHeight, k: autour.indexOf(x) })), cand: null, dans: null, neuve: !(choisies && choisies.has(t.le)) };
         if (tenue.neuve) choisir(t);
       }, 350);
     };
@@ -412,15 +443,17 @@
       if (!tenue) { if (Math.hypot(p.clientX - x0, p.clientY - y0) > 10) clearTimeout(attente); return; } if (tenue.li !== li) return; const T = tenue, L = $('liste'), b = L.getBoundingClientRect();
       if (!T.bouge && Math.abs(p.clientY - T.y0) < 8) return; if (!T.bouge) { T.bouge = true; if (T.neuve && choisies) { choisies.delete(t.le); choisies.size ? (derniere = lesChoisies()[0], marquer(), pret()) : delaisser(); } li.classList.add('tenue'); $('liste').classList.add('bouge'); }
       if (p.clientY < b.top + 50) L.scrollTop -= 8; else if (p.clientY > b.bottom - 50) L.scrollTop += 8;
+      if (!dates) return porterDans(T, p.clientY - T.y0 + L.scrollTop - T.sy);
       let dy = p.clientY - T.y0 + L.scrollTop - T.sy; const min = T.haut[dates ? 1 : 0] - T.haut[T.i], max = T.bas[T.bas.length - 1] - T.bas[T.i]; T.loin = dy < min ? min - dy : dy > max ? dy - max : 0; dy = dy < min ? min + (dy - min) * .2 : dy > max ? max + (dy - max) * .2 : dy;
       li.style.transform = 'translateY(' + dy + 'px)'; const h = T.haut[T.i] + dy, bas = h + T.h; let v = T.i;
       T.autour.forEach((x, k) => { const c = (T.haut[k] + T.bas[k]) / 2; if (k < T.i && h < c) v = Math.min(v, dates ? Math.max(1, k) : k); if (k > T.i && bas > c) v = Math.max(v, k); });
       if (v !== T.vers) { T.vers = v; T.autour.forEach((x, k) => { if (x !== li) x.style.transform = k < T.i && k >= v ? 'translateY(' + T.h + 'px)' : k > T.i && k <= v ? 'translateY(' + -T.h + 'px)' : ''; }); }
     };
     const lacher = e => {
-      clearTimeout(attente); if (!tenue || tenue.li !== li) return; const T = tenue; tenue = null; sourd = Date.now() + 350; if (e.cancelable && e.type === 'touchend') e.preventDefault();
+      clearTimeout(attente); if (!tenue || tenue.li !== li) return; const T = tenue; tenue = null; clearTimeout(T.att); const dans = T.dans && e.type !== 'touchcancel' && T.dans.tache; if (T.cand) quitterDans(T); sourd = Date.now() + 350; if (e.cancelable && e.type === 'touchend') e.preventDefault();
       if (!T.bouge) return; lachee = { ou: places(), le: t.le }; // elle se pose de là où elle est, elle ne refait pas le chemin
       li.classList.remove('tenue'); $('liste').classList.remove('bouge'); T.autour.forEach(x => { x.style.transform = ''; }); S.vus.tenir = 1;
+      if (dans) { su('deplacer'); return entrer(t, dans); }
       if (T.vers !== T.i && dates) { const l = T.autour.slice(); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); su('deplacer'); return auJourDe(t, l); }
       if (T.vers !== T.i) { const l = T.autour.map(x => S.taches.find(z => z.le == x.dataset.le)); l.splice(T.vers, 0, l.splice(T.i, 1)[0]); l.forEach((x, k) => { x.rang = k; }); garder(); }
       else if (T.loin > 30 && !dates && !t.tuto) annoncer('sa date décide de sa place');

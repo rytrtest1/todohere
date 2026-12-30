@@ -99,5 +99,63 @@
     const cle = sans(a).split(/[^a-z0-9]+/).filter(x => x.length > 2).map(x => x.replace(/s$/, '')); if (!cle.length) return null;
     return taches.filter(t => !t.fait && cle.every(k => new RegExp('(?<![a-z])' + k).test(sans(t.mot)))).sort((x, y) => !!(y.sous && y.sous.length) - !!(x.sous && x.sous.length) || y.le - x.le)[0] || null;
   }
-  Object.assign(Q, { verbe, couper, ajout, trouver, morceaux: x => etDernier(decoupe(x)) });
+
+  // ---------- « j'ai fait la vaisselle » : cocher en le disant ----------
+  const IRR = { fait: 'faire', refait: 'refaire', pris: 'prendre', repris: 'reprendre', mis: 'mettre', remis: 'remettre', ecrit: 'ecrire', inscrit: 'inscrire', rendu: 'rendre', vendu: 'vendre', repondu: 'repondre', descendu: 'descendre', etendu: 'etendre', tondu: 'tondre', vu: 'voir', revu: 'revoir', lu: 'lire', relu: 'relire', recu: 'recevoir', ouvert: 'ouvrir', cuit: 'cuire', peint: 'peindre', repeint: 'repeindre', eteint: 'eteindre', recousu: 'recoudre', cousu: 'coudre', couru: 'courir', detruit: 'detruire', traduit: 'traduire', construit: 'construire', resolu: 'resoudre', appris: 'apprendre', bu: 'boire', battu: 'battre', offert: 'offrir', rejoint: 'rejoindre', suivi: 'suivre', transmis: 'transmettre', depose: 'deposer', joint: 'joindre' };
+  // ce qui suit « j'ai » sans dire qu'une chose est faite
+  const PASFAIT = /^(?:ete|eu|du|pu|voulu|su|oublie|failli|decide|promis|dit|pense|cru|aime|besoin|envie|faim|soif|peur|mal|hate|rendez-vous|rdv|pas|jamais|rien|commence|prevu|demande|essaye|essaie|propose|accepte|entendu|appris|trop|presque|quasi|quasiment|encore|toujours|cours|cinema|reunion|une?|des|les?|la|du|deux|trois|quatre|\d.*)$/;
+  /** « appelée » -> appeler ; null si ce n'est pas un participe qu'on connaît */
+  const IRS = new Set('sortir finir partir repartir remplir choisir garnir vernir blanchir polir servir resservir reunir fournir unir punir grossir reussir reflechir vieillir assortir ralentir elargir epaissir rafraichir raccourcir agrandir investir convertir rotir farcir nourrir demolir definir reinvestir cueillir recueillir accueillir applaudir'.split(' '));
+  function infinitif(w) {
+    const i = w.replace(/e?s?$/, ''); if (IRS.has(i + 'r')) return i + 'r';
+    const formes = [w, w.replace(/s$/, ''), w.replace(/es?$/, ''), w.replace(/(e)es?$/, '$1')]; for (const x of formes) if (IRR[x]) return IRR[x];
+    for (const x of formes) { if (x.length > 3 && /[^e]e$/.test(x) && !/^(?:cafe|the|marche|cote|sante|annee|idee|entree|soiree|journee|bebe|cle|pate|cine|tele)$/.test(x)) return x + 'r'; if (x.length > 3 && /[a-z]ee$/.test(x)) return x.slice(0, -1) + 'r'; if (/^(?:cree|agree)$/.test(x)) return x + 'r'; if (x.length > 3 && /[a-z]i$/.test(x) && !/^(?:merci|midi|aussi|ainsi|lundi|mardi|jeudi|samedi|ami|taxi|kiwi|parmi|celui)$/.test(x)) return x + 'r'; }
+    return null;
+  }
+  const accent = w => /[éèêùûî]/i.test(w), PLEIN = /^(?:faire|refaire|finir|terminer|regler|effectuer)$/; // « fait », « fini » : n'importe quelle tâche
+  const PAREILS = [['acheter', 'prendre', 'recuperer', 'chercher', 'trouver', 'commander', 'rapporter', 'ramener'], ['appeler', 'rappeler', 'telephoner', 'joindre', 'contacter'], ['envoyer', 'poster', 'deposer', 'rendre', 'renvoyer', 'expedier', 'transmettre', 'remettre'], ['laver', 'nettoyer'], ['ranger', 'trier', 'classer'], ['payer', 'regler', 'acheter'], ['repondre', 'ecrire'], ['changer', 'remplacer', 'reparer', 'refaire'], ['reserver', 'prendre', 'commander'], ['aller', 'passer'], ['sortir', 'descendre', 'jeter', 'vider'], ['tondre', 'couper'], ['reviser', 'apprendre', 'relire', 'etudier'], ['courir', 'faire']];
+  const SANSVERBE = /^(?:faire|finir|terminer|regler|acheter|prendre|payer|envoyer|appeler|ranger|laver|recuperer|commander|reserver)$/;
+  const VIDES = new Set('le la les l un une des du de d mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs ce cet cette ces au aux a et en pour chez avec dans sur the y qu que qui tout toute tous toutes me moi se s m t te bien deja enfin petit petite'.split(' '));
+  const pied = w => w.replace(/(?:s|x)$/, '').replace(/e$/, ''), jetons = x => sans(x).replace(/œ/g, 'oe').split(/[^a-z0-9]+/).filter(w => w && !VIDES.has(w));
+  const tete_ = x => { const v = verbe(net(x)); return v ? sans(v).replace(/^(?:s'|se |me |m')/, '') : null; };
+  const QUAND_ = /(?:^|[ ,]+)(?:hier(?: soir| matin| midi)?|avant-hier|ce matin|ce midi|cet apres-midi|cet aprem|aujourd'hui|tout a l'heure|a l'instant|deja|enfin|ca y est|du coup|voila|merci|cette semaine|cette nuit|ce week-end)$/;
+  /** un bout de phrase et la tâche, ou la sous-tâche, qu'il désigne : [{ t, x }] du plus sûr au moins sûr */
+  function designe(nom, v, taches, court) {
+    const W = jetons(nom).map(pied).filter(Boolean), res = [], accord = (tv, fort) => !v || PLEIN.test(v) || !tv || tv === v || !fort && PAREILS.some(g => g.includes(v) && g.includes(tv)) || /^(?:faire)$/.test(tv);
+    const noter = (texte, t, x) => {
+      const tv = tete_(texte), T = jetons(texte).filter((w, k) => !(tv && k === 0)).map(pied); if (tv && !T.length && W.length === 1 && !v) { if (infinitif(W[0]) === tv) res.push({ t, x, n: 2 }); return; }
+      if (!W.length) { if (v && !PLEIN.test(v) && (tv === v || jetons(texte).includes(v))) res.push({ t, x, n: T.length ? 1 : 3 }); return; } // « j'ai couru »
+      if (court && !tv && v && !SANSVERBE.test(v)) return; // « pain grillé » n'est pas « pain » fait
+      if (!x && !accord(tv)) return; const la = W.filter(w => T.some(y => y === w || w.length > 3 && y.length > 3 && (y.startsWith(w) || w.startsWith(y)) && Math.abs(y.length - w.length) < 3)).length, M = x && la ? jetons(t.mot).map(pied) : [], la_ = la + W.filter(w => !T.includes(w) && M.includes(w)).length; if (!la || la_ < W.length && !(la_ >= 2 && la_ / W.length >= .66) && !(la === T.length && v && tv === v && tv !== 'acheter')) return;
+      res.push({ t, x, n: la_ / W.length * 4 + la / Math.max(1, T.length) * 3 + (v && tv === v ? 2 : 0) - (x ? .5 : 0) });
+    };
+    for (const t of taches) { if (t.fait || t.tuto) continue; noter(t.mot, t); for (const x of t.sous || []) if (!x.f) noter(x.m, t, x); }
+    return res.sort((a, b) => b.n - a.n);
+  }
+  /** ce qui vient d'être fait : { faites: [{ t, x }] }, { rien: 'la vaisselle' } si ce n'est pas dans la liste, { entre: [..] } si deux tâches se ressemblent trop, null si la phrase dit autre chose */
+  function fini(phrase, taches) {
+    let brut = net(phrase.normalize('NFC').replace(/[’`´]/g, "'")).replace(/[.!…]+$/, ''), s = sans(brut), m, sur = true, court = false, corps, v = null; if (!s || /\?/.test(phrase) || s.length > 120) return null;
+    s = s.replace(/^(?:(?:ca y est|voila|bon|ok|alors|euh|et|au fait)[ ,]+|c'est bon, )+/, ''); for (let a; (a = s.replace(QUAND_, '')) !== s && a;) s = a;
+    if (/(?<![\w-])(?:demain|bientot|pas encore|faut|dois|rappelle|pour que|afin)(?![\w-])/.test(s)) return null;
+    if ((m = /^(?:j'ai|j ai|on a|nous avons|je suis|on est|je me suis|je viens de|j'viens de|on vient de) (?:(?:bien|deja|enfin|tout|juste|aussi|vite) )*(.+)$/.exec(s))) {
+      let r = m[1]; const n = /^(?:fini|termine|reussi|arrive|pense|songe) (?:de |d'|a )(.+)$/.exec(r); if (n) r = n[1]; const inf = tete_(r), w = r.split(/[ ,]/)[0];
+      if (inf && (n || /de$/.test(s.slice(0, s.length - m[1].length).trim()))) { v = inf; corps = r.slice(verbe(r).length).trim(); } else { if (PASFAIT.test(w)) return null; v = infinitif(w); if (!v || !verbe(v) && !Object.values(IRR).includes(v)) return null; corps = r.slice(w.length).trim(); if (/er$/.test(v) && !IRR[w] && !new RegExp('(?:^|[ ,])[^ ,]*[éÉ]e?s?(?:[ ,]|$)').test(brut)) sur = false; }
+      if (/(?<![\w-])(?:que|qui|qu'|pour|parce|mais|a [a-z]+(?:er|ir|re))(?![\w-])/.test(corps) && !designe(corps, v, taches).length) return null;
+    } else if ((m = /^(?:c'est|ca y est c'est) (?:fait|fini|regle|termine|bon|ok)(?: pour| avec)? (.+)$/.exec(s))) corps = m[1];
+    else if ((m = /^(.+?),? (?:(?:c'est|c est|est|sont|a ete|ont ete)(?: deja| enfin)?) (faite?s?|finie?s?|terminee?s?|reglee?s?|ok|bon|bonne?s?|[a-z]{3,}(?:ee?s?|ie?s?|ue?s?|its?|ites?))$/.exec(s))) { corps = m[1]; if (/(?<![\w-])(?:si|que|qu'|quand|lorsque|des que|une fois|tant que|quel|quelle|qui|ce que)(?![\w-])/.test(corps)) return null; v = infinitif(m[2]); if (!v && !/^(?:ok|bon)/.test(m[2])) return null; if (v && !verbe(v) && !Object.values(IRR).includes(v)) return null; sur = /^(?:fait|fini|termine|regle|ok|bon)/.test(m[2]); }
+    else if ((m = /^(?:coche[rz]?|valide[rz]?|raye[rz]?|barre[rz]?)[ :,]+(.+)$/.exec(s))) corps = m[1];
+    else if ((m = /^(?:fait|fini|termine)[ :,]+(.+)$/.exec(s))) { corps = m[1]; sur = false; }
+    else if ((m = /^(.+?) ([a-z]{2,})$/.exec(s)) && (/^(?:faite?s?|finie?s?|ok)$/.test(m[2]) || !verbe(m[1]) && (accent(brut.split(/\s+/).pop()) || Object.values(IRR).includes(infinitif(m[2]))))) { corps = m[1]; v = /^ok$/.test(m[2]) ? null : infinitif(m[2]); if (!v && m[2] !== 'ok') return null; sur = false; court = true; }
+    else return null;
+    corps = (corps || '').replace(/^(?::|,)\s*/, ''); if (!corps && (!v || PLEIN.test(v))) return null; if (tete_(corps) && (!v || PLEIN.test(v))) { v = tete_(corps); corps = corps.slice(verbe(corps).length).trim(); }
+    const un = (c, w) => { const l = designe(c, w, taches, court); if (!l.length) return null; const [a, b] = l; if (b && b.t !== a.t && b.n > a.n - .4 && sans(b.t.mot) !== sans(a.t.mot)) { const j = x => x.t.q ? x.t.q.j : '9'; if (j(a) !== j(b)) return j(a) < j(b) ? a : b; return { entre: [a, b].map(x => x.x ? x.x.m : x.t.mot) }; } return a; };
+    // « … et … » : d'abord d'un bloc, sinon chacune
+    const bouts = corps.split(/\s*,\s*|\s+et\s+/).filter(Boolean); let l = [];
+    const seul = un(corps, v); if (bouts.length < 2 || seul && !seul.entre && jetons(corps).length <= jetons(seul.x ? seul.x.m : seul.t.mot).length - (tete_(seul.x ? seul.x.m : seul.t.mot) ? 1 : 0)) l = [seul]; else { let w = v; l = bouts.map(b => { const p = b.split(' ')[0], i = infinitif(p); if (i && (verbe(i) || IRR[p]) && b.includes(' ') && !VIDES.has(p)) { w = i; b = b.slice(p.length).trim(); } return un(b, w); }); }
+    // « j'ai trouvé un resto » : une chose à retenir, pas une chose de la liste
+    if (/^(?:une?|des) /.test(corps) && !l.some(Boolean)) return null;
+    const entre = l.find(x => x && x.entre), faites = l.filter(x => x && x.t); if (faites.length) return { faites: [...new Map(faites.map(x => [x.x || x.t, { t: x.t, x: x.x }])).values()] };
+    if (entre) return entre; return sur ? { rien: corps || v || '' } : null;
+  }
+  Object.assign(Q, { verbe, couper, ajout, trouver, fini, morceaux: x => etDernier(decoupe(x)) });
 })();

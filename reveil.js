@@ -37,7 +37,7 @@ const Reveil = (() => {
     let n = await lire('noter'); if (!n) { const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']); n = { code: hasard(16), lire: hasard(32), pub: b64(await crypto.subtle.exportKey('raw', k.publicKey)), priv: k.privateKey }; }
     await relier(n); return adresse(n);
   }
-  async function oterBouton() { const n = await lire('noter'); if (!n) return; await boite(n, { faire: 'delier' }); await ecrire('noter', undefined); }
+  async function oterBouton() { const n = await lire('noter'); if (!n) return; await boite(n, { faire: 'delier' }); await ecrire('noter', undefined); await ecrire('liste', undefined); deja = ''; }
   async function rouvrir(n, x) {
     const EC = { name: 'ECDH', namedCurve: 'P-256' }, elle = await crypto.subtle.importKey('raw', octets(x.e), EC, false, []), k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', await crypto.subtle.deriveBits({ name: 'ECDH', public: elle }, n.priv, 256)), 'AES-GCM', false, ['decrypt']);
     return { id: x.id, at: x.at, texte: new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: octets(x.iv) }, k, octets(x.c))) };
@@ -50,5 +50,7 @@ const Reveil = (() => {
   }
   /** rangées dans la liste : plus rien n'en reste ailleurs */
   async function prises(ids) { dernier = ''; const n = await lire('noter'); await ecrire('arrivees', (await lire('arrivees') || []).filter(x => !ids.includes(x.id))); await ecrire('confie', ''); if (n) await boite(n, { prises: ids }); }
-  return { ouvrable, bouton, creerBouton, oterBouton, arrivees, prises, possible, iphone, permis, refuse, demander, confier, taire };
+  /** ce qui reste à faire, pour que le bouton sache cocher quand l'appli est fermée. Sans bouton, rien n'est gardé. */
+  let deja = ''; async function liste(l) { if (!ouvrable) return; const x = JSON.stringify(l); if (x === deja) return; try { if (!await lire('noter')) return; await ecrire('liste', l); deja = x; } catch (e) {} }
+  return { ouvrable, bouton, creerBouton, oterBouton, arrivees, prises, possible, iphone, permis, refuse, demander, confier, taire, liste };
 })();

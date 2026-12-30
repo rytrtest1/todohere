@@ -27,13 +27,24 @@ async function noter() {
     neuves.push({ id: x.id, at: x.at, texte: new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: octets(x.iv) }, k, octets(x.c))) });
   } catch (_) {}
   await ecrire(b, 'arrivees', [...la.filter(x => !neuves.some(y => y.id === x.id)), ...neuves]); await ecrire(b, 'montrees', [...vues, ...neuves.map(x => x.id)].slice(-200));
-  const dire = [], sonner = [];
-  for (const x of neuves) { let titre = x.texte, corps = '';
-    try { const q = new Date(x.at), l = Quand.couper(x.texte, q).filter(y => y.mot).map(y => ({ ...y, mot: Mots.bas(y.mot), r: y.r || null, depuis: x.at, le: x.at }));
-      if (l.length) { titre = l.map(y => y.mot + (y.sous ? ' : ' + y.sous.join(', ') : '')).join(' ; '); if (l.length === 1) corps = [l[0].q ? Quand.direTout(l[0], new Date()) : '', l[0].imp ? 'important' : ''].filter(Boolean).join(', '); }
-      for (const y of l) { const d = Quand.rappel(y, new Date(x.at)); if (d && +d > Date.now()) { sonner.push({ at: +d, le: 'v' + x.id, titre: y.mot, corps: '' }); corps = [corps, 'ça sonnera'].filter(Boolean).join(', '); } } } catch (_) {}
-    dire.push({ titre: 'noté : ' + titre, corps: corps.toUpperCase(), le: x.id }); }
-  if (sonner.length) try { const l = [...(await lire(b, 'rappels') || []).filter(x => x.at > Date.now()), ...sonner].sort((x, y) => x.at - y.at), qui = await lire(b, 'qui'), a = await self.registration.pushManager.getSubscription(); await ecrire(b, 'rappels', l); await ecrire(b, 'confie', ''); if (qui && a) await poster('/rappels', { qui, endpoint: a.endpoint, heures: [...new Set(l.map(x => x.at))].slice(0, 250) }); } catch (_) {}
+  const dire = [], liste = await lire(b, 'liste'), avant = (await lire(b, 'rappels') || []).filter(x => x.at > Date.now()); let rappels = avant;
+  for (const x of neuves) { let titre = 'noté : ' + x.texte, corps = '';
+    try { const fin = liste && Quand.fini(x.texte, liste.filter(t => !t.fait));
+      if (fin) { // « j'ai fait la vaisselle »
+        if (!fin.faites) { dire.push(fin.entre ? { titre: 'laquelle ? ' + fin.entre.join(', '), corps: 'RIEN N’EST COCHÉ', le: x.id } : { titre: 'pas dans ta liste : ' + x.texte, corps: 'RIEN N’EST COCHÉ', le: x.id }); continue; }
+        const soir = new Date(x.at).setHours(24, 0, 0, 0); let reste = '';
+        for (const { t, x: s } of fin.faites) {
+          if (s) { s.f = 1; const n = t.sous.filter(y => !y.f).length; if (n) { reste = t.mot + ', reste ' + n; continue; } }
+          t.fait = 1; rappels = rappels.filter(y => y.le !== t.le || t.r && y.at >= soir);
+        }
+        dire.push({ titre: 'fait : ' + fin.faites.map(({ t, x: s }) => s ? s.m : t.mot).join(', '), corps: reste.toUpperCase(), le: x.id }); continue;
+      }
+      const q = new Date(x.at), l = Quand.couper(x.texte, q).filter(y => y.mot).map(y => ({ ...y, mot: Mots.bas(y.mot), r: y.r || null, depuis: x.at, le: x.at }));
+      if (l.length) { titre = 'noté : ' + l.map(y => y.mot + (y.sous ? ' : ' + y.sous.join(', ') : '')).join(' ; '); if (l.length === 1) corps = [l[0].q ? Quand.direTout(l[0], new Date()) : '', l[0].imp ? 'important' : ''].filter(Boolean).join(', '); }
+      for (const y of l) { if (liste) liste.push({ le: 'v' + x.id, mot: y.mot, ...(y.q && { q: { j: y.q.j } }), ...(y.r && { r: 1 }), ...(y.sous && { sous: y.sous.map(m => ({ m, f: 0 })) }) }); const d = Quand.rappel(y, new Date(x.at)); if (d && +d > Date.now()) { rappels = [...rappels, { at: +d, le: 'v' + x.id, titre: y.mot, corps: '' }]; corps = [corps, 'ça sonnera'].filter(Boolean).join(', '); } } } catch (_) {}
+    dire.push({ titre, corps: corps.toUpperCase(), le: x.id }); }
+  if (liste && neuves.length) await ecrire(b, 'liste', liste.filter(t => !t.fait));
+  if (rappels !== avant) try { const l = rappels.sort((x, y) => x.at - y.at), qui = await lire(b, 'qui'), a = await self.registration.pushManager.getSubscription(); await ecrire(b, 'rappels', l); await ecrire(b, 'confie', ''); if (qui && a) await poster('/rappels', { qui, endpoint: a.endpoint, heures: [...new Set(l.map(x => x.at))].slice(0, 250) }); } catch (_) {}
   b.close(); (await self.clients.matchAll({ type: 'window' })).forEach(c => c.postMessage('noter')); return dire;
 }
 self.addEventListener('push', e => e.waitUntil((async () => {

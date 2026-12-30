@@ -7,7 +7,7 @@
   // ce que la personne a choisi elle-même, pour le proposer la prochaine fois. Jamais ce que l'appli a deviné seule.
   const choisi_ = new Map(), etudier = () => { if (choisi_.size) { for (const [t, ks] of choisi_) if (S.taches.includes(t)) Devine.apprendre(S.appris, t, ks); choisi_.clear(); } };
   if (!S.appris) { S.appris = {}; for (const t of [...S.taches].sort((a, b) => a.le - b.le)) { const ks = ['tps', 'nrj', 'ou'].filter(k => t[k] || t.non && t.non[k]); if (ks.length) Devine.apprendre(S.appris, t, ks); } }
-  const garder = () => { S.vu = Date.now(); confier(); if (!$('liste').querySelector('.ouverte')) etudier(); /* tant que la tâche est ouverte, on peut changer d'avis */ bientot(); try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} retenir(); };
+  const garder = () => { devinees.clear(); S.vu = Date.now(); confier(); if (!$('liste').querySelector('.ouverte')) etudier(); /* tant que la tâche est ouverte, on peut changer d'avis */ bientot(); try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) {} retenir(); };
   // dans Safari sur iPhone, ce qui est gardé peut être effacé après sept jours sans visite ; sur l'écran d'accueil, non
   const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
   const jour = t => Quand.iso(Quand.auj(new Date(t)));
@@ -58,7 +58,7 @@
   const FLECHE = '<svg viewBox="0 0 25 25" aria-hidden="true"><path d="M4 2v9.5a5 5 0 0 0 5 5h13M16.5 11l5.5 5.5-5.5 5.5"/></svg>';
   const reste = t => (t.sous || []).filter(x => !x.d && (t.fait || !x.f)).length; // d : sous une sous-tâche, qui est la première sans d au-dessus
   // montrées : toutes avec le bouton du bas, ou une seule en touchant sa flèche ; et, en cherchant, celles où est le mot
-  const montrees = t => !!t.sous && !t.fait && (cherche && mot.value.trim() ? t.sous.some(x => trouve({ mot: x.m }, mot.value.trim())) : !!t.dep);
+  const montrees = t => !!t.sous && !t.fait && (cherche && mot.value.trim() ? t.sous.some(x => trouve({ mot: x.m }, mot.value.trim())) : !!t.dep || !!seulesIci(t));
   const nommer = t => (t.mot + ' ' + restes(t)).trim();
   const TOUR = [null, 'maison', 'travail', 'dehors'], suivant = l => TOUR[(TOUR.indexOf(l || null) + 1) % 4], REPERE = '<svg viewBox="0 0 19 18" aria-hidden="true"><path d="M9.5 16.2c3-3.1 4.9-5.7 4.9-8.2a4.9 4.9 0 0 0-9.8 0c0 2.5 1.9 5.1 4.9 8.2z"/><path d="M9.5 6.6a1.5 1.5 0 1 0 .01 0z"/></svg>';
   const supposer = t => t.tuto ? t.tuto === 'ouvrir' && ouverte && ouverte.t === t && !t.tps && !(t.non && t.non.tps) ? { tps: 1 } : {} : Devine.supposer(t, S.appris);
@@ -66,12 +66,28 @@
   // un temps ou une énergie choisis en haut : on veut voir ce genre de choses-là. Les autres crans se cachent, et ce qui n'a pas été précisé reste, plus bas.
   const classeDe = m => !m ? 0 : m <= 15 ? 1 : m <= 60 ? 2 : 3; // court : jusqu'à un quart d'heure. Moyen : jusqu'à une heure. Long : au-delà
   const tient = t => t.tps <= S.tps; // avoir du temps, ou de l'énergie, c'est pouvoir aussi le plus court et le plus facile
-  const trop = t => { if (!(S.lieu || S.tps || S.nrj) || t.tuto && t.tuto !== 'ex') return null; const g = supposer(t), ou = t.ou || g.ou, d = t.tps ? t : g, e = t.nrj || g.nrj; return S.lieu && ou && ou !== S.lieu ? 'lieu' : S.tps && d.tps && !tient(d) ? 'temps' : S.nrj && e > S.nrj ? 'energie' : S.tps && !d.tps && S.tps < 3 ? 'temps?' : S.nrj && S.nrj < 3 && !e ? 'energie?' : null; }; // au plus haut, tout est possible, même l'inconnu
+  const trop_ = t => { if (!(S.lieu || S.tps || S.nrj) || t.tuto && t.tuto !== 'ex') return null; const g = supposer(t), ou = t.ou || g.ou, d = t.tps ? t : g, e = t.nrj || g.nrj; return S.lieu && ou && ou !== S.lieu ? 'lieu' : S.tps && d.tps && !tient(d) ? 'temps' : S.nrj && e > S.nrj ? 'energie' : S.tps && !d.tps && S.tps < 3 ? 'temps?' : S.nrj && S.nrj < 3 && !e ? 'energie?' : null; }; // au plus haut, tout est possible, même l'inconnu
+  // Une sous-tâche compte toute seule : elle a son temps, son lieu, son énergie, ceux de sa tâche si elle n'en dit rien. Une grande tâche ne se cache pas tant qu'une de ses étapes est possible : on ne montre que celles-là.
+  // Des objets (« passeport », « lait ») ne se font pas un par un : la valise ou les courses restent entières.
+  const devineX = m => { let g = devinees.get(m); if (!g) devinees.set(m, g = Devine.supposer({ mot: m }, S.appris)); return g; }, devinees = new Map();
+  const etapesDe = t => t.fait || t.tuto || !t.sous ? [] : t.sous.filter(x => !x.f && Quand.verbe(x.m));
+  function seules(t) {
+    if (!(S.lieu || S.tps || S.nrj)) return null; const l = etapesDe(t); if (!l.length) return null;
+    const p = supposer(t), ouP = t.ou || p.ou, d = t.tps ? t : p, e = t.nrj || p.nrj, temps = !S.tps || S.tps > 2 && !d.tps || d.tps && tient(d), force = !S.nrj || S.nrj > 2 && !e || e && e <= S.nrj, oui = [], non = [];
+    for (const x of l) { const g = devineX(x.m), ou = g.ou || ouP; (S.lieu && ou && ou !== S.lieu || !temps && !(g.tps && g.tps <= S.tps) || !force && !(g.nrj && g.nrj <= S.nrj) ? non : oui).push(x); }
+    if (!oui.length || !non.length && !trop_(t)) return null;
+    const s = t.sous, voir = new Set(oui); for (const x of oui) { let k = s.indexOf(x); if (x.d) { while (k > 0 && s[k].d) k--; voir.add(s[k]); } }
+    return { oui, voir };
+  }
+  const trop = t => { const x = trop_(t); return x && seules(t) ? null : x; };
+  // toucher la flèche montre aussi les autres, le temps de ce tri
+  const toutVoir = new Set(), cleTri = t => [t.le, S.lieu, S.tps, S.nrj].join(), seulesIci = t => dates || cherche ? null : seules(t);
+  const aMontrer = t => { const p = toutVoir.has(cleTri(t)) ? null : seulesIci(t); return t.sous.filter(x => !x.f && (!p || p.voir.has(x)) || x.f && Date.now() - x.f < 800); };
   // Un gris est faux ? On le touche, il s'en va. S'il est juste, il n'y a rien à faire. Les touchers suivants passent d'une valeur à l'autre, sans celle qu'on vient de refuser, jusqu'à revenir à rien.
   const NIET = { tps: 'durée enlevée', ou: 'lieu enlevé', nrj: 'énergie enlevée', imp: 'pas important' };
   // ce qui est supposé : un toucher l'enlève. Ensuite, chaque toucher passe au cran suivant, sans en sauter aucun, puis à rien
   const apres_ = (k, dit, suppose) => k === 'imp' ? !(dit || suppose) : !dit && suppose ? k === 'ou' ? null : 0 : k === 'ou' ? suivant(dit) : ((dit || 0) + 1) % 4;
-  const ici = t => !trop(t), accord = t => { if (!(S.lieu || S.tps || S.nrj)) return 0; const g = supposer(t); return (S.lieu && (t.ou || g.ou) === S.lieu ? 10 : 0) + (S.tps ? t.tps || g.tps || 0 : 0) + (S.nrj ? t.nrj || g.nrj || 0 : 0); }; // le lieu connu d'abord, puis ce qui ressemble le plus à ce qu'on a demandé : les longues avant les courtes, les fatigantes avant les faciles
+  const ici = t => !trop(t), accord = t => { if (!(S.lieu || S.tps || S.nrj)) return 0; const g = supposer(t), p = seules(t); if (p) return Math.max(...p.oui.map(x => { const h = devineX(x.m); return (S.lieu && (h.ou || t.ou || g.ou) === S.lieu ? 10 : 0) + (S.tps ? h.tps || 0 : 0) + (S.nrj ? h.nrj || 0 : 0); })); return (S.lieu && (t.ou || g.ou) === S.lieu ? 10 : 0) + (S.tps ? t.tps || g.tps || 0 : 0) + (S.nrj ? t.nrj || g.nrj || 0 : 0); }; // le lieu connu d'abord, puis ce qui ressemble le plus à ce qu'on a demandé : les longues avant les courtes, les fatigantes avant les faciles
   // ce qu'on a dit peut cacher ; ce que l'appli suppose aussi, tant qu'on ne l'a pas refusé. Refusé une fois, elle ne le suppose plus.
   // « absolument » vaut pour cette fois ; un « ! » posé au doigt vaut pour la prochaine
   const refuser = (t, o, dit) => { if (t.tuto) { guider('en blanc, c’est réglé', 'en sombre, rien encore'); return; } if (!dit && t !== encours) { su('gris'); if (ouverte) guider(); } for (const k of ['tps', 'ou', 'nrj', 'imp']) if (k in o) { if (!o[k]) (t.non ??= {})[k] = 1; if (t !== encours && !(k === 'imp' && dit)) choisi_.set(t, (choisi_.get(t) || new Set()).add(k)); } };
@@ -108,7 +124,7 @@
     const date = () => {
       const n = new Date(), r = prochain(t, n), o = la();
       i.textContent = t.q ? (o ? Quand.direJour(t, n) : dates && !t.fait ? Quand.direDedans(t) : Quand.direTout(t, n)) : 'date'; { const v = !o && !!t.r && !!t.q && !t.r.fois && !t.fait && !(t.r.fin && t.r.fin < Quand.iso(Quand.auj(n))); rv.style.display = v ? '' : 'none'; z.hidden = !o && (!t.q || !i.textContent && !v); i.hidden = !i.textContent; if (v) z.setAttribute('title', Quand.direRegle(t.r, t.q.dit)); else z.removeAttribute('title'); } z.classList.toggle('pose', !!t.q); if (o) { z.tabIndex = 0; z.setAttribute('role', 'button'); z.setAttribute('aria-label', (t.q ? i.textContent + ', changer' : 'donner une date')); } else for (const a of ['tabindex', 'role', 'aria-label']) z.removeAttribute(a);
-      const k = reste(t); re.innerHTML = k ? FLECHE : ''; if (k) { re.append(k); re.setAttribute('aria-label', k + (k > 1 ? ' sous-tâches' : ' sous-tâche')); re.setAttribute('aria-expanded', montrees(t)); } li.classList.toggle('dep', montrees(t));
+      const k = reste(t); re.innerHTML = k ? FLECHE : ''; if (k) { re.append(k); re.setAttribute('aria-label', k + (k > 1 ? ' sous-tâches' : ' sous-tâche')); re.setAttribute('aria-expanded', seulesIci(t) ? toutVoir.has(cleTri(t)) : montrees(t)); } li.classList.toggle('dep', montrees(t));
       // une heure précise : la cloche est là, silencieuse. On la touche pour qu'elle sonne, sans ouvrir la tâche
       const muette = !r && t.q && t.q.h && !t.q.dit && !t.q.avant && new Date(t.q.j + 'T' + t.q.h) > n, attend = Quand.attend(t), voirSon = !t.fait && (r || muette || attend);
       sg.hidden = !voirSon;
@@ -127,7 +143,7 @@
       ct.textContent = r ? rappelIci(r, t, n) : attend ? 'rappel : quand ?' : 'rappel'; cl.classList.toggle('oui', !!r); cl.classList.toggle('attend', !r && attend); cb.setAttribute('aria-label', r ? 'couper le rappel' : 'choisir le jour et l’heure du rappel'); cb.setAttribute('aria-pressed', !!r); ct.setAttribute('aria-label', r ? Quand.direRappel(r, n) + ', changer' : 'choisir le jour et l’heure du rappel'); };
     date();
     const g = dates ? 2 : Quand.groupe(t, now);
-    const voir = () => { li.className = (!dates && !cherche && !t.fait && trop(t) ? 'cachee ' : '') + (t.fait ? 'fait' : g === 1 ? 'proche' : g === 4 ? 'loin' : '') + (neuve ? ' neuve' : '') + (saut ? ' saut' : '') + (montrees(t) ? ' dep' : ''); b.setAttribute('aria-checked', !!t.fait); date(); };
+    const voir = () => { li.className = (!dates && !cherche && !t.fait && trop(t) ? 'cachee ' : '') + (t.fait ? 'fait' : g === 1 ? 'proche' : g === 4 ? 'loin' : '') + (neuve ? ' neuve' : '') + (saut ? ' saut' : '') + (montrees(t) ? ' dep' : '') + (!t.fait && seulesIci(t) ? ' enpart' : ''); b.setAttribute('aria-checked', !!t.fait); date(); };
     li.insertAdjacentHTML('beforeend', VA + JETTE); glisser(li, { libre: () => t.tuto !== 'ex' && (!ouverte || la()) && !tenue && (!choisies || choisies.has(t.le)), avec: () => choisies ? [...$('liste').children].filter(x => choisies.has(+x.dataset.le)) : [li], faire: () => choisies ? $('faites_').click() : b.onclick(), jeter: () => choisies ? $('jeter_').click() : supprimer(t) }); li.ouvrir = ouvrir; tenir(li, t); li.faire = () => b.onclick();
     b.onclick = () => {
       if (t.tuto === 'ex') return; if (ouverte) fermer();
@@ -144,7 +160,7 @@
       amener(li, !calme); // ouverte en bas, elle remonte pour se voir entière
       if (t.tuto) { ev.style.display = 'none'; guider('l’appli a mis court toute seule', 'touche pour changer'); } else { if (Object.keys(supposer(t)).length) conseiller('gris'); if (dejaSu('gris') && (t.sous || []).length > 1) conseiller('etapes'); }
     }
-    function fini() { ajouter(); clearTimeout(revient); sousQui = apresQui = null; jl.after(so); so.replaceChildren(...(montrees(t) ? t.sous.filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
+    function fini() { ajouter(); clearTimeout(revient); sousQui = apresQui = null; jl.after(so); so.replaceChildren(...(montrees(t) ? aMontrer(t).filter(x => !x.f).map(etape) : [])); champ = null; ecrit(); if (t.cran) { delete t.cran; garder(); } if (t.main) { delete t.main; garder(); } s.textContent = t.mot; b.setAttribute('aria-label', nommer(t)); li.classList.remove('ouverte'); date(); }
 
     // ---------- les sous-tâches ----------
     let champ = null, sousQui = null, apresQui = null, revient; // la ligne « ↳ sous-tâche », là dès que la tâche est ouverte. On touche une sous-tâche : elle vient se mettre dessous (sousQui). Entrée depuis une sous-tâche : elle vient juste après, au même rang (apresQui)
@@ -177,7 +193,7 @@
       glisserDans(Quand.morceaux(v).map(m => Mots.bas(m.replace(/'/g, '’')))); garderEtapes();
     }
     function etape(x) {
-      const r = document.createElement('div'), c = document.createElement('button'), p = document.createElement('span'); r.x = x; r.className = 'etape' + (x.f ? ' f' : '') + (x.d ? ' bas_' : ''); c.type = 'button'; c.className = 'coche'; c.innerHTML = b.innerHTML; c.setAttribute('role', 'checkbox'); c.setAttribute('aria-checked', !!x.f); c.setAttribute('aria-label', x.m);
+      const r = document.createElement('div'), c = document.createElement('button'), p = document.createElement('span'); r.x = x; r.className = 'etape' + (((seulesIci(t) || {}).oui || []).includes(x) ? ' oui' : '') + (x.f ? ' f' : '') + (x.d ? ' bas_' : ''); c.type = 'button'; c.className = 'coche'; c.innerHTML = b.innerHTML; c.setAttribute('role', 'checkbox'); c.setAttribute('aria-checked', !!x.f); c.setAttribute('aria-label', x.m);
       p.className = 'dit'; p.textContent = x.m; p.tabIndex = 0; p.setAttribute('role', 'button'); r.append(c, p); r.insertAdjacentHTML('beforeend', VA + JETTE);
       const faire = () => {
         // cocher une sous-tâche coche ce qu'elle contient ; cocher tout ce qu'elle contient la coche
@@ -223,7 +239,7 @@
       r.addEventListener('touchend', lacher, { passive: false }); r.addEventListener('touchcancel', lacher); r.addEventListener('contextmenu', e => { if (portee) e.preventDefault(); });
       r.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; debut(e); const va = z => suit(z), fin = z => { removeEventListener('pointermove', va); removeEventListener('pointerup', fin); const etait = !!portee; lacher(z); if (etait) { const muet = c => { c.stopPropagation(); c.preventDefault(); }; addEventListener('click', muet, true); setTimeout(() => removeEventListener('click', muet, true), 60); } }; addEventListener('pointermove', va); addEventListener('pointerup', fin); });
     }
-    re.onclick = e => { if (ouverte) return; e.stopPropagation(); t.dep = !montrees(t); if (!t.dep) delete t.dep; garder(); vue = ''; montrer(); };
+    re.onclick = e => { if (ouverte) return; e.stopPropagation(); if (seulesIci(t)) { const k = cleTri(t); toutVoir.has(k) ? toutVoir.delete(k) : toutVoir.add(k); vue = ''; montrer(); return; } t.dep = !montrees(t); if (!t.dep) delete t.dep; garder(); vue = ''; montrer(); };
 
     rg.addEventListener('click', () => { if (la()) { ecrit(); s.textContent = t.mot; range(); } }, true); cb.addEventListener('click', () => { if (la()) { ecrit(); s.textContent = t.mot; range(); } }, true);
 
@@ -285,7 +301,7 @@
     }
     li.proposer = proposer;
     z.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); z.click(); } };
-    if (montrees(t)) so.replaceChildren(...t.sous.filter(x => !x.f || Date.now() - x.f < 800).map(etape));
+    if (montrees(t)) so.replaceChildren(...aMontrer(t).map(etape));
     voir(); return li;
   }
   // ---------- glisser ----------
@@ -582,7 +598,7 @@
     poser('date', '', t ? 'le jour' : 'les jours prévus'); $('date').classList.toggle('choisi', t && !!x.q); $('date').setAttribute('aria-label', t ? x.q ? 'le jour : ' + Quand.direJour(x, new Date()) : 'choisir un jour' : dates ? 'revenir à la liste' : 'les jours prévus');
     poser('fort', t && (x.imp || g.imp) ? 'important' : '', 'important', 'imp' in g); $('fort').classList.toggle('non', !!encours); cloche_(null);
     // en attente, s'il y a de quoi filtrer ; en veille sinon
-    const pret_ = { temps: false, lieu: false, energie: false }; if (!t) for (const y of vues_()) { if (y.fait) continue; const h = supposer(y); pret_.temps ||= !!(y.tps || h.tps); pret_.lieu ||= !!(y.ou || h.ou); pret_.energie ||= !!(y.nrj || h.nrj); }
+    const pret_ = { temps: false, lieu: false, energie: false }; if (!t) for (const y of vues_()) { if (y.fait) continue; const h = supposer(y); pret_.temps ||= !!(y.tps || h.tps); pret_.lieu ||= !!(y.ou || h.ou); pret_.energie ||= !!(y.nrj || h.nrj); for (const x of etapesDe(y)) { const k = devineX(x.m); pret_.temps ||= !!k.tps; pret_.lieu ||= !!k.ou; pret_.energie ||= !!k.nrj; } }
     for (const k in pret_) $(k).classList.toggle('pret', pret_[k]);
     // filtrée : en haut ce qui manque, en bas le signe allumé dit pourquoi. La croix remet tout.
     const f = !dates && !cherche && (S.tps || S.lieu || S.nrj), n = f ? vues_().filter(t => !t.fait && trop(t)).length : 0; $('averti').hidden = !n; if (choisies) $('compte_').firstChild.textContent = combien(choisies.size); if (!n) depli = false; const dn = $('deplier'); dn.firstChild.textContent = n + (n > 1 ? ' tâches cachées' : ' tâche cachée'); dn.setAttribute('aria-expanded', depli);
@@ -639,7 +655,7 @@
     const possible = !dates && !cherche && (S.tps || S.lieu || S.nrj) ? vues_().some(t => ici(t) && !partie(t)) : true; if (possible) replie = false; else if (!depli && !replie && filtrees().length) depli = true; // rien de possible : les cachées s'ouvrent d'elles-mêmes
     signes(); moment(); const now = new Date(), q = cherche && mot.value.trim(), l = dates ? dansLeJour(Quand.trier(datees(), now).map(t => [Quand.rangee(Quand.vue(t).q, now), t]).sort(([x, a], [y, b]) => (x.k + (a.q.du ? x.nom : '')).localeCompare(y.k + (b.q.du ? y.nom : '')) || (a.q.h || '99').localeCompare(b.q.h || '99') ).map(x => x[1]), now) : q ? Quand.trier(miennes_().filter(t => trouve(t, q)), now).sort((a, b) => !!a.fait - !!b.fait) : ranger_(Quand.trier(vues_().filter(t => ici(t) && !partie(t)), now).map((t, i) => [leGroupe(t, now), accord(t), i, t]).sort((a, b) => a[0] - b[0] || b[1] - a[1] || a[2] - b[2]).map(x => x[3]), now); if (depli && !dates && !cherche) l.unshift(...rangCache(Quand.trier(filtrees(), now))); const g = l.map(t => dates ? (x => x.k + x.nom)(Quand.rangee(Quand.vue(t).q, now)) : q ? !!t.fait : trop(t) ? 'x' : leGroupe(t, now)); if (tenue) return;
     const cle = i => dates ? 'j' + g[i] : 'g' + g[i], titre = i => (dates || !q && !cherche && g[i] !== 'x') && (!i || g[i] !== g[i - 1]); if (neuve) { const i = l.indexOf(neuve); if (i >= 0 && !cherche && plie(cle(i))) plierGroupe(cle(i), false); }
-    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), t.r ? 1 : 0, +prochain(t, now), !!t.imp, t.tps, t.ou, t.nrj, t.non, restes(t), montrees(t), dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
+    const v = JSON.stringify(l.map((t, i) => [t.le, t.rang, t.fait, g[i], Quand.direTout(t, now), t.r ? 1 : 0, +prochain(t, now), !!t.imp, t.tps, t.ou, t.nrj, t.non, restes(t), montrees(t), t.sous && montrees(t) ? aMontrer(t).map(x => x.m + !!x.f) : 0, dates, !cherche && plie(cle(i))]).concat(S.taches.length ? [] : [''], q || ''));
     if (v === vue || ouverte) return; vue = v;
     const pose_ = lachee, ou = pose_ ? pose_.ou : places(); lachee = null;
     let la; $('liste').replaceChildren(...l.flatMap((t, i) => {

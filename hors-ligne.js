@@ -1,14 +1,26 @@
-// Avec du réseau, la dernière version ; sans réseau, celle d'avant.
-try { importScripts('devine.js', 'quand.js', 'mots.js', 'couper.js', 'courses.js'); } catch (_) {} // pour répondre ce qui a été compris
-const NOM = 'to-do-here', TOUT = ['./', 'style.css', 'appli.js', 'devine.js', 'quand.js', 'mots.js', 'couper.js', 'courses.js', 'dehors.js', 'reveil.js', 'ecran.js', 'importer.js', 'manifest.webmanifest', 'logo.svg', 'icone-180.png', 'icone-192.png', 'police/instrument-sans.woff2'];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NOM).then(c => c.addAll(TOUT))); });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Une version arrive entière ou pas du tout : chaque fichier est vérifié, et tant qu'il en manque un, on garde celle d'avant.
+const VERSION = '94c0cdce8b', FICHIERS = {"./": "f8352d2874a85da0", "style.css": "4e7150afb85c3728", "appli.js": "c96525a5c7a3f86a", "devine.js": "e9287db8d565291a", "quand.js": "c64d05def1468b41", "mots.js": "60f0dd30814fa113", "couper.js": "1193f168ac222883", "courses.js": "c184ec879c80f887", "dehors.js": "fc8438aba1ab5c65", "reveil.js": "4d2c7ede560d8990", "ecran.js": "a8506161ea5c2b0d", "importer.js": "8f01324d287f1ccd", "manifest.webmanifest": "a6f72b4b5f07b690", "logo.svg": "1b2f2a9db974a8ae", "icone-180.png": "08dbf2a42bc53eb6", "icone-192.png": "20337483fa77552f", "police/instrument-sans.woff2": "2ee17598a98d8a59"}, NOM = 'to-do-here-' + VERSION;
+try { importScripts(...['devine.js', 'quand.js', 'mots.js', 'couper.js', 'courses.js'].map(f => f + '?v=' + FICHIERS[f])); } catch (_) {} // pour répondre ce qui a été compris
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(NOM);
+  try {
+    await Promise.all(Object.entries(FICHIERS).map(async ([f, empreinte]) => {
+      const x = await fetch(f + '?v=' + empreinte, { cache: 'reload' }); if (!x.ok) throw 0;
+      const d = new Uint8Array(await crypto.subtle.digest('SHA-256', await x.clone().arrayBuffer())); if ([...d.slice(0, 8)].map(n => n.toString(16).padStart(2, '0')).join('') !== empreinte) throw 0;
+      await c.put(f, x);
+    }));
+  } catch (x) { await caches.delete(NOM); throw x; }
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const l = (await caches.keys()).filter(k => /^to-do-here/.test(k) && k !== NOM && k !== 'to-do-here-lecture'), melange = l.includes('to-do-here'); for (const k of l) await caches.delete(k);
+  await self.clients.claim(); if (melange) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {}); // les anciennes versions pouvaient se mélanger : on repart d'une version entière
+})()));
+// de quoi lire les captures : lourd, gardé à part, une fois pour toutes
+async function lecture(q) { const c = await caches.open('to-do-here-lecture'), l = await c.match(q); if (l) return l; const x = await fetch(q); if (x.ok) c.put(q, x.clone()); return x; }
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith((async () => {
-    const c = await caches.open(NOM), vieux = () => c.match(e.request, { ignoreSearch: true });
-    try { const x = await Promise.race([fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' }), new Promise((_, non) => setTimeout(non, 2500))]); if (x.ok) c.put(e.request, x.clone()); return x; } catch (_) { return await vieux() || fetch(e.request); }
-  })());
+  e.respondWith((async () => { const c = await caches.open(NOM); return await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true }) || (/\/lecture\//.test(e.request.url) ? await lecture(e.request) : fetch(e.request)); })());
 });
 
 // ---------- le rappel ----------

@@ -1216,11 +1216,15 @@
     if (releve || sansIphone()) return; releve = true;
     try {
       const l = await Reveil.arrivees(); S.prises ??= []; const neuves = l.filter(x => !S.prises.includes(x.id)); if (neuves.length) {
-        const dites_ = neuves.flatMap(rangerPhrase), faites = dites_.filter(t => t.le), cochees = dites_.filter(t => !t.le); S.prises = [...S.prises, ...neuves.map(x => x.id)].slice(-200); S.vus.arrivee = 1; eteindre(); garder(); vue = ''; if (!ouverte && !cherche) montrer(faites[0]); passer(); if (faites.length || cochees.length) agi([faites.length > 1 ? faites.length + ' tâches notées au vol' : faites.length ? 'notée au vol' : '', cochees.length ? toutFait(cochees.length, cochees.map(x => x.fait).join(', ')) : ''].filter(Boolean).join('. ')); veiller(); }
+        const dites_ = neuves.flatMap(x => { const avant = S.taches.length; try { return rangerPhrase(x); } catch (e) { quandDit = null; if (S.taches.length > avant) return S.taches.slice(avant); derniere = null; return [creer({ mot: x.texte, q: null }, x.texte, {}, null, 0)]; } }), // quoi qu'il arrive, ce qui a été dit est dans la liste
+          faites = dites_.filter(t => t.le), cochees = dites_.filter(t => !t.le); S.prises = [...S.prises, ...neuves.map(x => x.id)].slice(-200); S.vus.arrivee = 1; eteindre(); garder(); vue = ''; if (!ouverte && !cherche) montrer(faites[0]); passer(); if (faites.length || cochees.length) agi([faites.length > 1 ? faites.length + ' tâches notées au vol' : faites.length ? 'notée au vol' : '', cochees.length ? toutFait(cochees.length, cochees.map(x => x.fait).join(', ')) : ''].filter(Boolean).join('. ')); veiller(); }
       if (l.length) await Reveil.prises(l.map(x => x.id));
     } catch (e) {} releve = false;
   }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'noter' && !document.hidden) relever(); });
+  // une nouvelle version est prête : on la prend quand rien n'est en cours
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) { let neuve = false, guet_; const prendre = () => { if (!neuve || ouverte || ecoute || choisies || cherche || montre || tenue || pose || mot.value.trim() || S.taches.some(t => t.tuto) || !['mesure', 'fiche', 'volee', 'cadran', 'apporter', 'installer', 'alerte'].every(x => !$(x) || $(x).hidden)) return; neuve = false; clearInterval(guet_); location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { neuve = true; prendre(); clearInterval(guet_); guet_ = setInterval(prendre, 3000); }); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) relever(); }); addEventListener('online', () => relever());
   $('poserici').onclick = () => { $('mesure').hidden = true; installer(); };
   $('revoir').onclick = () => { $('fiche').hidden = false; $('fiche').scrollTop = 0; };
@@ -1372,4 +1376,4 @@
   const venu = () => { if (/#recu=/.test(location.hash)) { const h = location.hash; history.replaceState(null, '', location.pathname + location.search); recevoir(h); } }; addEventListener('hashchange', venu); venu();
   arriver(); relever();
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('hors-ligne.js').catch(() => {}); // l'appli s'ouvre aussi sans réseau
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('hors-ligne.js', { updateViaCache: 'none' }).then(r => { let vu = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vu > 6e5) { vu = Date.now(); r.update().catch(() => {}); } }); }).catch(() => {}); // l'appli s'ouvre aussi sans réseau

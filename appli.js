@@ -118,7 +118,7 @@
     tp.type = nr.type = 'button'; tp.className = nr.className = 'cloche';
     po.type = 'button'; po.className = 'jeter'; po.innerHTML = POUBELLE; po.setAttribute('aria-label', 'supprimer'); po.onclick = e => { e.stopPropagation(); supprimer(t); };
     // en triant : pourquoi elle est là, ou pourquoi elle est cachée. Blanc si c'est dit, gris si c'est supposé
-    const avecSigne = (x, k, m) => { x.innerHTML = { tps: HORLOGE, ou: REPERE, nrj: ECLAIR }[k] || ''; x.append(m); return x; }, signesTri = (t, g) => { return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj']].filter(Boolean); };
+    const avecSigne = (x, k, m) => { x.innerHTML = { tps: HORLOGE, ou: REPERE, nrj: ECLAIR }[k] || ''; x.append(m); return x; }, signesTri = (t, g) => { if (seulesIci(t)) return []; /* ses étapes sont là pour elles-mêmes : la durée de l'ensemble n'y dit rien */ return [S.tps && (t.tps || g.tps) && [Quand.direTemps(t) || Quand.direTemps(g), 'tps'], S.lieu && (t.ou || g.ou) && [t.ou || g.ou, 'ou'], S.nrj && (t.nrj || g.nrj) && [Quand.MOT_N[t.nrj || g.nrj], 'nrj']].filter(Boolean); };
     li.append(b, d, sg, ev, po); li.dataset.le = t.le;
     const la = () => ouverte && ouverte.t === t;
     const date = () => {

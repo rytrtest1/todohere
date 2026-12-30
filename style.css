@@ -230,7 +230,7 @@ body{font-size:19px;line-height:24px;letter-spacing:-.011em}
 li.dep:not(.fait) .sous:not(:empty){display:block;margin:2px 0 4px}
 li.dep:not(.ouverte) .etape .dit{color:var(--doux)}
 /* un tri est en cours : ce qu'on peut faire est blanc, la grande tâche s'efface derrière */
-li.enpart:not(.ouverte) .etape.oui .dit{color:var(--encre)}li.enpart:not(.ouverte) .etape:not(.oui) .dit,li.enpart:not(.ouverte):not(.fait) .mots>span:first-child{color:var(--sombre)}li.enpart:not(.ouverte) .signes,li.enpart:not(.ouverte) .signes *{color:var(--sombre)}
+li.enpart:not(.ouverte) .etape.oui .dit{color:var(--encre)}li.enpart:not(.ouverte) .etape:not(.oui) .dit,li.enpart:not(.ouverte):not(.fait) .mots>span:first-child{color:var(--sombre)}
 #dates{position:absolute;left:9px;top:0;width:44px;height:48px;display:grid;place-items:center;color:var(--sombre);transition:color .3s,opacity .2s}#dates[hidden]{display:none}
 #dates svg{grid-area:1/1;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}#dates.choisi{color:var(--encre)}
 #tete:has(~#liste.eteint) :is(#dates,#loupe,#regler){opacity:.45}#appli:not(.cherche):has(.ecrit) :is(#dates,#loupe,#regler){opacity:.45}

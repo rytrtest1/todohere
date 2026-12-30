@@ -110,4 +110,23 @@
   const PIQURE = /(?<![\wÀ-ÿ-])(?:vaccins?|vaccination|t[ée]tanos|dtp|covid|grippe)(?![\wÀ-ÿ-])/i, couvrir = x => PIQURE.test(x) ? x.replace(/(?<![\wÀ-ÿ-])(rap)(pels?)(?![\wÀ-ÿ-]|[- ]moi| (?:à|a|demain|la veille|ce|une? |\d))/gi, '$1\u2060$2') : x, decouvrir = l => l && l.mot ? { ...l, mot: l.mot.replace(/\u2060/g, ''), ...(l.sous ? { sous: l.sous.map(y => y.replace(/\u2060/g, '')) } : {}) } : l;
   const lireLa = (phrase, now) => { const a = Q.alleger(phrase, now), lu = lire_(a.s, now); if (lu.imp && !lu.seulImp && /(?:^|\s)(?:si|que|pourquoi|quand|comme)$/.test(lu.mot || '')) { lu.mot = a.s.replace(/'/g, '’'); delete lu.imp; } return a.s === phrase && !Object.keys(a.extra).length ? lu : { ...lu, ...a.extra, seul: false }; };
   Q.couper = (phrase_, now) => { const phrase = couvrir(polir(phrase_, now)), a = Q.alleger(phrase, now), l = couper_(a.s, now).filter(Boolean); if (!l.length) return [Q.lire(phrase_, now)]; return (Object.keys(a.extra).length ? l.map((x, i) => i === l.length - 1 || l.length === 1 ? { ...x, ...a.extra } : x) : l).map(decouvrir); };
+
+  // ---------- un seul « ! » suffit pour dire important ----------
+  // « payer le loyer ! », « ! payer le loyer », « payer le loyer ! demain ». Collé dans un nom (« yahoo! finance »), entre guillemets ou après un « ? », il reste là où il est.
+  const lireSans = Q.lire, couperSans = Q.couper;
+  function cri(x, now) {
+    const s = x.replace(/[\s\u00a0\u202f]+/g, ' ').trim(); let m; if (!s.includes('!') || !/[a-zà-ÿ0-9]/i.test(s)) return null;
+    if (/[?][\s!]*$|![\s?]*[?][\s!?]*$/.test(s)) return null;
+    if ((m = /^(.*[^\s!])\s*!+$/.exec(s))) return m[1]; if ((m = /^!+\s*(.+)$/.exec(s))) return m[1];
+    if ((m = /^(.*[^\s!])\s+!+\s+(.+)$/.exec(s))) { const y = lireSans(m[2], now); return m[1] + (y.seul || y.seulOu || y.seulCran || y.seulRappel ? ' ' : ', ') + m[2]; }
+    if ((m = /^(.*[\wà-ÿ])!+,?\s+(.+)$/.exec(s))) { const y = lireSans(m[2], now); if (y.seul || y.seulOu || y.seulCran || y.seulRappel) return m[1] + ' ' + m[2]; }
+    return null;
+  }
+  Q.lire = (phrase, now) => { const s = cri(phrase, now); if (!s) return lireSans(phrase, now); const lu = Q.lire(s, now); return lu.imp === false ? lu : { ...lu, imp: true }; };
+  Q.couper = (phrase, now) => {
+    if (!phrase.includes('!')) return couperSans(phrase, now); const s = cri(phrase, now), fin = !!s && /!\s*$/.test(phrase);
+    // « appeler maman ! acheter du pain » : deux tâches, la première importante
+    const l = couperSans(phrase.replace(/\s+!+\s+(?=\S)/g, (m, i) => Q.verbe(phrase.slice(i + m.length)) ? ' !, ' : m), now);
+    return l.map(x => { if (!x.sous) return x; const oui = fin && l.length === 1, nom = cri(x.mot || '', now), sous = x.sous.map((y, k) => oui && k === x.sous.length - 1 && cri(y, now) || y); /* à la fin : toute la liste ; après une étape : elle seule */ return { ...x, sous, ...(nom && { mot: nom }), ...((oui || nom) && x.imp !== false && { imp: true }) }; });
+  };
 })();

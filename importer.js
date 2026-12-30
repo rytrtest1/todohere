@@ -135,7 +135,7 @@
     const cols = []; for (const c of cases.slice().sort((a, b) => a.u0 - b.u0)) if (!cols.length || c.u0 - cols[cols.length - 1] > c.w * .4) cols.push(c.u0); const cran = c => cols.filter(u => u <= c.u0 + c.w * .4).length - 1, S = cases.map(c => ({ y: (c.y0 + c.y1) / 2, c, m: [] }));
     for (const l of L) { const y = (l.y0 + l.y1) / 2, s = S.find(s => s.c && y > s.c.y0 && y < s.c.y1); if (s) { s.m.push(...l.m); continue; }
       const mots = l.m.filter(w => w.confidence > 45 && /[a-zà-ÿ0-9]{3}/i.test(w.text)); if (!mots.length || y < H * .05 && /^\d{1,2}[:.h]\d\d/.test(l.m[0].text)) continue; S.push({ y, m: l.m }); }
-    return S.sort((a, b) => a.y - b.y).map(({ c, m }) => { const t = m.sort((a, b) => a.bbox.x0 - b.bbox.x0).map(w => w.text).join(' ').replace(/^[|_—–\-.,;:'’"“”()[\]{}\s]+(?=[\wà-ÿ])/i, '').trim(), barre = c && c.fait && !/ /.test(t) ? t.replace(/-/g, ' ') : t; return c ? /[a-zà-ÿ0-9]/i.test(t) ? '    '.repeat(cran(c)) + (c.fait ? '[x] ' : '- ') + barre : '' : t; }).join('\n');
+    return S.sort((a, b) => a.y - b.y).map(({ c, m }) => { const t = m.sort((a, b) => a.bbox.x0 - b.bbox.x0).map(w => w.text).join(' ').replace(/^[!|_—–\-.,;:'’"“”()[\]{}\s]+(?=[\wà-ÿ])/i, '').trim(), barre = c && c.fait && !/ /.test(t) ? t.replace(/-/g, ' ') : t; return c ? /[a-zà-ÿ0-9]/i.test(t) ? '    '.repeat(cran(c)) + (c.fait ? '[x] ' : '- ') + barre : '' : t; }).join('\n');
   }
   // sans case à cocher : le début de chaque ligne dit sa profondeur
   function retrait(blocs, W) {

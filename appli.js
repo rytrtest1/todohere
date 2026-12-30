@@ -74,7 +74,7 @@
   let quandDit = null; // une phrase dite hier à l'écran verrouillé se lit au jour où elle a été dite
   function pasDe(m, now = quandDit || new Date()) {
     const x = { m: Mots.bas(m.replace(/'/g, '’')), f: 0 }; let lu; try { lu = Quand.lire(m, now); } catch (e) { return x; } if (!lu || !lu.mot || lu.r || lu.sous) return x;
-    const verbe = !!Quand.verbe(lu.mot); if (!lu.q && !lu.al && !lu.rappel && !(verbe && (lu.tps || lu.ou || lu.nrj || lu.imp))) return x;
+    const verbe = !!Quand.verbe(lu.mot); if (!lu.q && !lu.al && !lu.rappel && !lu.imp && !(verbe && (lu.tps || lu.ou || lu.nrj))) return x;
     x.m = Mots.bas(lu.mot.replace(/'/g, '’')); x.depuis = +now; for (const k of ['q', 'al', 'rappel', 'tps', 'min', 'ou', 'nrj', 'imp']) if (lu[k]) x[k] = lu[k]; return x;
   }
   const lePas = (x, t) => t.le + '/' + x.m, comme_ = (x, t) => ({ mot: x.m, dit: x.m, le: lePas(x, t), fait: x.f || null, r: null, q: x.q || null, al: x.al, rappel: x.rappel, depuis: x.depuis || t.depuis, tps: x.tps, min: x.min, ou: x.ou, nrj: x.nrj, imp: x.imp });
@@ -1075,7 +1075,7 @@
 
 
   { const x = S.reste; mot.value = S.brouillon || ''; pret(); if (x && mot.value) { choix = x; plusRien = true; pret(); } }
-  mot.addEventListener('paste', e => { if (cherche) return; const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do here"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l, '', Dehors.savoir(x)); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean), tete = l.length > 1 && /:$/.test(l[0]), nues = tete ? l.slice(1) : l;
+  mot.addEventListener('paste', e => { if (cherche) return; const x = e.clipboardData.getData('text/plain'); if (recevoir(x)) { e.preventDefault(); return; } if (/"app":"to do (?:now|here)"/.test(x)) { const l = Dehors.relire(x); if (l) { e.preventDefault(); accueillir(l, '', Dehors.savoir(x)); return; } } if (!/\n\s*\S/.test(x.trim())) return; e.preventDefault(); const l = x.split(/\n+/).map(y => y.replace(/^[\s•\-–*☐☑✓\[\]]+/, '').trim()).filter(Boolean), tete = l.length > 1 && /:$/.test(l[0]), nues = tete ? l.slice(1) : l;
     if (!nues.every(y => { const c = Quand.courses(y, new Date()); return c && c.items.length === 1 && !c.titre; }) && !(tete && !/\n\s*\n/.test(x.trim()) && !Quand.verbe(nues[0]))) { mot.value = S.brouillon = ''; pret(); return apporter(x); }
     document.execCommand('insertText', false, tete ? l[0] + ' ' + nues.join(', ') : l.join(', ')); });
   mot.onfocus = () => { guider(); taire(); finirTri(true); assez(); S.vus.arrivee = 1; if (ouverte) concerner(); };

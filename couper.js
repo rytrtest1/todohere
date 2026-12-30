@@ -134,7 +134,7 @@
   }
   /** ce qui vient d'être fait : { faites: [{ t, x }] }, { rien: 'la vaisselle' } si ce n'est pas dans la liste, { entre: [..] } si deux tâches se ressemblent trop, null si la phrase dit autre chose */
   function fini(phrase, taches) {
-    let brut = net(phrase.normalize('NFC').replace(/[’`´]/g, "'")).replace(/[.!…]+$/, ''), s = sans(brut), m, sur = true, court = false, corps, v = null; if (!s || /\?/.test(phrase) || s.length > 120) return null;
+    let brut = net(phrase.normalize('NFC').replace(/[’`´]/g, "'")).replace(/[\s.!…]+$/, ''), s = sans(brut), m, sur = true, court = false, corps, v = null; if (!s || /\?/.test(phrase) || s.length > 120) return null;
     s = s.replace(/^(?:(?:ca y est|voila|bon|ok|alors|euh|et|au fait)[ ,]+|c'est bon, )+/, ''); for (let a; (a = s.replace(QUAND_, '')) !== s && a;) s = a;
     if (/(?<![\w-])(?:demain|bientot|pas encore|faut|dois|rappelle|pour que|afin)(?![\w-])/.test(s)) return null;
     if ((m = /^(?:j'ai|j ai|on a|nous avons|je suis|on est|je me suis|je viens de|j'viens de|on vient de) (?:(?:bien|deja|enfin|tout|juste|aussi|vite) )*(.+)$/.exec(s))) {

@@ -1228,10 +1228,12 @@
   const direRecu = () => { const p = $('volrecu'); p.textContent = recue ? 'reçu : ' + recue : S.vus.recu ? 'ça marche' : 'rien reçu pour l’instant'; p.classList.toggle('oui', !!(recue || S.vus.recu)); };
   function fermerBouton() { clearInterval(guet); $('volee').hidden = true; }
   $('auvol').onclick = async () => {
-    let a = await Reveil.bouton(); if (!a) { $('auvol').lastChild.textContent = 'un instant'; if (!(S.notifs && Reveil.permis())) await autoriser(true); try { a = await Reveil.creerBouton(); listeAuBouton(); } catch (e) { reglages(); $('pourquoi').textContent = 'il faut internet pour créer le bouton. recommence dans un moment.'; return; } }
-    monAdresse.a = a; recue = ''; $('volajout').hidden = !RACCOURCI; $('volajout').href = RACCOURCI || '#'; $('volcopie').lastChild.textContent = ''; direRecu(); $('volee').hidden = false; $('volee').scrollTop = 0; reglages(); clearInterval(guet); guet = setInterval(() => { if (!document.hidden) relever(); }, 4000);
+    let a = await Reveil.bouton(); if (!a) { $('auvol').lastChild.textContent = 'un instant'; try { a = await Reveil.creerBouton(); listeAuBouton(); } catch (e) { reglages(); $('pourquoi').textContent = 'il faut internet pour créer le bouton. recommence dans un moment.'; return; } }
+    monAdresse.a = a; recue = ''; $('volauto').hidden = !!(S.notifs && Reveil.permis()); $('volnotif').hidden = false; $('voletat').hidden = true; $('volajout').hidden = !RACCOURCI; $('volajout').href = RACCOURCI || '#'; $('volcopie').lastChild.textContent = ''; direRecu(); $('volee').hidden = false; $('volee').scrollTop = 0; reglages(); clearInterval(guet); guet = setInterval(() => { if (!document.hidden) relever(); }, 4000);
   };
   $('fermerv').onclick = fermerBouton;
+  // on dit d'abord à quoi elles servent, l'iPhone ne pose sa question qu'ensuite. Sans elles, tout est noté quand même, mais rien ne répond.
+  $('volnotif').onclick = async () => { await autoriser(true); const p = $('voletat'), oui = !!(S.notifs && Reveil.permis()); p.textContent = oui ? 'autorisées' : Reveil.refuse() ? 'refusées : à changer dans les réglages de l’iphone' : 'pas possible pour l’instant'; p.classList.toggle('oui', oui); p.hidden = false; $('volnotif').hidden = oui || Reveil.refuse(); if (oui) relever(); };
   $('volajout').onclick = () => { Dehors.copier(monAdresse.a); }; // copiée dans le même toucher, puis le lien s'ouvre
   $('volcopie').onclick = async () => { const a = await Reveil.bouton(); $('volcopie').lastChild.textContent = a && await Dehors.copier(a) === 'copié' ? 'copiée' : 'pas possible ici'; };
   $('volote').onclick = async () => { try { await Reveil.oterBouton(); delete S.vus.recu; garder(); fermerBouton(); } catch (e) { fermerBouton(); $('pourquoi').textContent = 'il faut internet pour l’enlever.'; return; } reglages(); };

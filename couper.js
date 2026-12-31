@@ -184,5 +184,53 @@
     for (const x of etDernier(decoupe(reste))) { const lu = Q.lire(x, now); if (lu.mot && !precise(x, now)) quoi.push(x.replace(/^(?:du |de la |des |de l')(?=\S)/i, '')); else if (quoi.length) quoi[quoi.length - 1] += ', ' + x; else return null; }
     return quoi.length ? { t, quoi } : null;
   }
-  Object.assign(Q, { verbe, couper, ajout, trouver, fini, dansTache, morceaux: x => etDernier(decoupe(x)) });
+
+  // ---------- « enlève les sacs congélation des courses et ajoute du cellophane » ----------
+  const OTER = 'enlev(?:e[rsz]?|ez)|retire[rsz]?|supprime[rsz]?|efface[rsz]?|vire[rsz]?|raye[rsz]?', METTRE = 'r?ajoute[rsz]?|mets|met|mettez|mettre', DEBUT = new RegExp("^(?:(?:ok|bon|alors|euh|heu|et|puis|mais|dis|en fait|finalement|du coup|ah oui|oui|non|attends|stp|svp|s'il te plait|tu peux|peux-tu|est-ce que tu peux|ensuite|aussi)[ ,]+)+"), HORS = /^(?:(?:le |la |les |l'|son |sa |mon |ma )?(?:rappels?|alarmes?|notifications?|sonneries?|dates?|jours?|heures?|repetitions?|durees?|lieux?|important|urgent))(?![a-z])/;
+  const voisin = (a, b) => { // une lettre d'écart : « alluminium », « aluminium »
+    if (pareilMot(a, b)) return true; if (a.length < 6 || b.length < 6 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, n = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++n > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return n + (a.length - i) + (b.length - j) <= 1; };
+  const nu = x => net(x).replace(/^(?:du |de la |des |de l'|les? |la |l'|un |une |d')(?=\S)/i, ''), listes = l => l.filter(t => !t.fait && t.sous && t.sous.length);
+  /** dans cette liste, la chose qu'on nomme : { x }, { entre } ou null */
+  function chose(nom, t) {
+    const W = [...new Set(jetons(nom).map(pied))]; if (!W.length) return null; const l = []; for (const x of t.sous || []) { if (x.f) continue; const T = [...new Set(jetons(x.m).map(pied))], la = W.filter(w => T.some(y => voisin(w, y))).length; if (la && (la === W.length || la === T.length || la / W.length >= .66)) l.push({ x, n: la / W.length + la / Math.max(1, T.length) }); }
+    l.sort((a, b) => b.n - a.n); return !l.length ? null : l[1] && l[1].n > l[0].n - .01 && sans(l[1].x.m) !== sans(l[0].x.m) ? { entre: l.filter(y => y.n > l[0].n - .01).slice(0, 3).map(y => y.x.m) } : { x: l[0].x };
+  }
+  /** « sac congélation des courses » : ['sac congélation', la liste], en partant de la fin */
+  function separer(s, taches, oter) {
+    const re = oter ? / (?:(?:de|dans|sur) (?:la |ma |mes )?listes? (?:des |du |de la |de l'|de |d')?|des |du |de la |de l'|de (?:ma |mon |mes )?|dans (?:les |la |le |l'|ma |mon |mes )?)/gi : / (?:(?:à|dans|sur) (?:la |ma |mes )?listes? (?:des |du |de la |de l'|de |d')?|aux |au |à la |à l'|dans (?:les |la |le |l'|ma |mon |mes )?|sur (?:la |le |les |ma )?)/gi, l = []; let m; while ((m = re.exec(s))) { l.push([m.index, re.lastIndex]); re.lastIndex = m.index + 1; }
+    l.reverse(); for (const large of [false, true]) for (const [i, j] of l) { const nom = s.slice(j).replace(/ (?:s'il te pla[iî]t|stp|svp|aussi|merci)$/i, ''); if (!nom || nom.split(' ').length > 8) continue; const dans = oter ? listes(taches) : taches.filter(t => !t.fait), t = large ? fond(nom).l.length ? trouver(nom, dans) : null : nommee(nom, dans, true) || nommee(nom, dans); if (t && s.slice(0, i).trim()) return [s.slice(0, i).trim(), t]; }
+    return [s.replace(/ (?:de|à|dans|sur) (?:la|ma) liste$/i, ''), null];
+  }
+  /** { ordres: [{ op: 'oter' | 'mettre' | 'changer' | 'fait' | 'noter', t, x, quoi, m }], manque, dans, entre }, ou null : la phrase n'en donne pas. ici : la tâche ouverte. */
+  function ordres(phrase, taches, ici) {
+    let s = net(phrase.normalize('NFC').replace(/[’`´]/g, "'")).replace(/[.!…]+$/, ''); if (!s || s.length > 400 || /\?/.test(phrase)) return null; for (let a; (a = DEBUT.exec(sans(s)));) s = s.slice(a[0].length);
+    if (!new RegExp("(?<![a-z'-])(?:" + OTER + "|remplace[rsz]?|mets|met|mettre)(?![a-z])").test(sans(s)) && !/^j'ai .*[ ,]r?ajoute[rsz]? /.test(sans(s))) return null;
+    // chaque ordre commence à son verbe
+    const plat = sans(s), coupes = [0], re = new RegExp("(?:[ ,;.]+(?:et|puis|ensuite|mais|aussi|et puis))?[ ,;.]+(?=(?:" + OTER + "|" + METTRE + "|remplace[rsz]?|j'ai)(?:[ -]))", 'g'); let m; const bouts = []; let i0 = 0; while ((m = re.exec(plat))) { if (m.index > i0) { bouts.push(s.slice(i0, m.index)); i0 = m.index + m[0].length; } } bouts.push(s.slice(i0));
+    const l = [], manque = [], sansNom = []; let dans = null, entre = null, vrai = false, infini = true;
+    for (let b of bouts) {
+      b = net(b).replace(/[ ,]+(?:s'il te pla[iî]t|stp|svp|merci)$/i, ''); const p = sans(b); let k;
+      if (/^j'ai /.test(p)) { const f = fini(b, taches); if (!f || !f.faites) return null; for (const y of f.faites) l.push({ op: 'fait', t: y.t, x: y.x }); if (f.faites[0].x) dans = f.faites[0].t; vrai = bouts.length > 1; infini = false; continue; }
+      const corps = n => net(b.slice(n)).replace(/^(?:-?(?:moi|nous)|aussi|également|juste|plutôt)(?=[ ,])[ ,]*/i, '');
+      if ((k = /^remplace[rsz]?[ -]+/.exec(p)) || (k = /^(?:mets|met|mettre)[ -]+(?=.* a la place )/.exec(p))) {
+        const c = corps(k[0].length); let a, d, q; if (/^remplace/.test(p)) { if (!(q = /^(.+?) par (.+)$/i.exec(c))) return null; [, a, d] = q; } else { if (!(q = /^(.+?) à la place (?:de la |de l'|du |des |de |d')(.+)$/i.exec(c))) return null; [, d, a] = q; }
+        let [a_, t] = separer(a, taches, true), d_ = d; if (!t) { const r = separer(d, taches, false); if (r[1] && r[1].sous) [d_, t] = r; else { const r2 = separer(d, taches, true); if (r2[1]) [d_, t] = r2; } } t = t || dans || ici; let y = null; if (t) y = chose(a_, t); else for (const u of listes(taches)) if ((y = chose(a_, u))) { t = u; break; } if (y && y.entre) { entre = y.entre; continue; } if (!y) { if (!t) return null; manque.push(nu(a_)); dans = t; continue; } l.push({ op: 'changer', t, x: y.x, m: nu(d_) }); dans = t; vrai = true; infini = infini && /r$/.test(k[0].trim()); continue;
+      }
+      if ((k = new RegExp('^(?:' + OTER + ')[ -]+').exec(p))) {
+        const inf = /er$/.test(k[0].trim()); infini = infini && inf; const c = corps(k[0].length); if (HORS.test(sans(c))) return null; let [quoi, t] = separer(c, taches, true); const dit = !!t; t = t || dans || ici; if (dit) dans = t; vrai = true;
+        for (const n of etDernier(decoupe(quoi))) {
+          let y = t && chose(n, t); if (!y && !dit) for (const u of listes(taches)) if (u !== t && (y = chose(n, u))) { t = dans = u; break; }
+          if (y && y.entre) { entre = y.entre; continue; } if (y) { if (!l.some(z => z.x === y.x)) l.push({ op: 'oter', t, x: y.x }); continue; }
+          const u = !dit && nommee(n, taches.filter(z => !z.fait), true) || !dit && !inf && taches.find(z => !z.fait && fond(z.mot).l.join() === fond(n).l.join() && fond(n).l.length); if (u && !inf) { l.push({ op: 'oter', t: u }); continue; }
+          if (inf && !dit && bouts.length < 2) return null; (dit ? manque : sansNom).push(nu(n)); } continue;
+      }
+      if ((k = new RegExp('^(?:' + METTRE + ')[ -]+').exec(p))) { const [quoi, t] = separer(corps(k[0].length), taches, false); if (t) dans = dans || t; l.push({ op: 'mettre', t, quoi: etDernier(decoupe(quoi)).map(nu).filter(Boolean) }); continue; }
+      return null;
+    }
+    if (!vrai) return null; manque.push(...sansNom);
+    for (const o of l) if (o.op === 'mettre' && !(o.t = o.t || dans || ici)) o.op = 'noter';
+    if (!l.length && infini && !dans) return null;
+    return { ordres: l, manque, dans, entre, vague: !l.length && !dans && !entre };
+  }
+  Object.assign(Q, { verbe, couper, ordres, ajout, trouver, fini, dansTache, morceaux: x => etDernier(decoupe(x)) });
 })();

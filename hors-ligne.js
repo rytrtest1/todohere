@@ -1,5 +1,5 @@
 // Une version arrive entière ou pas du tout : chaque fichier est vérifié, et tant qu'il en manque un, on garde celle d'avant.
-const VERSION = 'b9f70d7051', FICHIERS = {"./": "efd073253c9133b3", "style.css": "fcf0846e3769e4ce", "appli.js": "9e3ba0c4521c611b", "devine.js": "e9287db8d565291a", "quand.js": "c64d05def1468b41", "mots.js": "60f0dd30814fa113", "couper.js": "1193f168ac222883", "courses.js": "c184ec879c80f887", "dehors.js": "fc8438aba1ab5c65", "reveil.js": "4d2c7ede560d8990", "ecran.js": "a8506161ea5c2b0d", "importer.js": "8f01324d287f1ccd", "manifest.webmanifest": "a6f72b4b5f07b690", "logo.svg": "1b2f2a9db974a8ae", "icone-180.png": "08dbf2a42bc53eb6", "icone-192.png": "20337483fa77552f", "police/instrument-sans.woff2": "2ee17598a98d8a59"}, NOM = 'to-do-here-' + VERSION;
+const VERSION = '6ce3b48536', FICHIERS = {"./": "efd073253c9133b3", "style.css": "fcf0846e3769e4ce", "appli.js": "11e8e29f8e670b96", "devine.js": "e9287db8d565291a", "quand.js": "c64d05def1468b41", "mots.js": "60f0dd30814fa113", "couper.js": "78befa354eaeefca", "courses.js": "c184ec879c80f887", "dehors.js": "fc8438aba1ab5c65", "reveil.js": "4d2c7ede560d8990", "ecran.js": "a8506161ea5c2b0d", "importer.js": "8f01324d287f1ccd", "manifest.webmanifest": "a6f72b4b5f07b690", "logo.svg": "1b2f2a9db974a8ae", "icone-180.png": "08dbf2a42bc53eb6", "icone-192.png": "20337483fa77552f", "police/instrument-sans.woff2": "2ee17598a98d8a59"}, NOM = 'to-do-here-' + VERSION;
 try { importScripts(...['devine.js', 'quand.js', 'mots.js', 'couper.js', 'courses.js'].map(f => f + '?v=' + FICHIERS[f])); } catch (_) {} // pour répondre ce qui a été compris
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(NOM);
@@ -41,7 +41,17 @@ async function noter() {
   await ecrire(b, 'arrivees', [...la.filter(x => !neuves.some(y => y.id === x.id)), ...neuves]); await ecrire(b, 'montrees', [...vues, ...neuves.map(x => x.id)].slice(-200));
   const dire = [], liste = await lire(b, 'liste'), avant = (await lire(b, 'rappels') || []).filter(x => x.at > Date.now()); let rappels = avant;
   for (const x of neuves) { let titre = 'noté : ' + x.texte, corps = '';
-    try { const fin = liste && Quand.fini(x.texte, liste.filter(t => !t.fait));
+    try { const o = liste && Quand.ordres(x.texte, liste.filter(t => !t.fait));
+      if (o && !o.vague) { // « enlève le lait des courses et ajoute du beurre »
+        const q = new Date(x.at), l = [], T = new Set(o.dans ? [o.dans] : []), oublier = le => { rappels = rappels.filter(y => y.le !== le && !String(y.le).startsWith(le + '/')); };
+        for (const y of o.ordres) { const { t, x: s } = y; if (t && (s || y.op === 'mettre')) T.add(t);
+          if (y.op === 'fait') { if (s) { s.f = 1; oublier(s.le); if (t.sous.every(z => z.f)) { t.fait = 1; oublier(t.le); } } else { t.fait = 1; oublier(t.le); } l.push('✓ ' + (s ? s.m : t.mot)); }
+          else if (y.op === 'changer') { l.push(s.m + ' → ' + y.m); s.m = y.m; }
+          else if (y.op === 'oter') { l.push('− ' + (s ? s.m : t.mot)); oublier(s ? s.le : t.le); if (s) t.sous = t.sous.filter(z => z !== s); else t.fait = 1; }
+          else for (const m of y.quoi) { const lu = Quand.lire(m, q), n = lu.mot && !lu.r ? { ...lu, mot: Mots.bas(lu.mot), r: null, depuis: x.at } : { mot: m, depuis: x.at }, le = (t ? t.le : 'v' + x.id) + '/' + n.mot; if (t) { const d = (t.sous ??= []).find(z => Quand.meme(z.m, n.mot)); if (d) d.f = 0; else t.sous.push({ m: n.mot, f: 0, le }); } const d = Quand.rappel(n, q); if (d && +d > Date.now()) rappels = [...rappels, { at: +d, le, titre: n.mot, corps: t ? t.mot : '' }]; l.push('+ ' + n.mot); } }
+        const nom = T.size === 1 ? [...T][0].mot : ''; dire.push({ titre: (nom ? nom + ' : ' : '') + (l.join(', ') || (o.entre ? 'laquelle ? ' + o.entre.join(', ') : 'pas trouvé, ' + o.manque.join(', '))), corps: !l.length ? 'RIEN N’A CHANGÉ' : o.manque.length ? 'PAS TROUVÉ : ' + o.manque.join(', ').toUpperCase() : o.entre ? 'LAQUELLE ? ' + o.entre.join(', ').toUpperCase() : '', le: x.id }); continue;
+      }
+      const fin = liste && Quand.fini(x.texte, liste.filter(t => !t.fait));
       if (fin) { // « j'ai fait la vaisselle »
         if (!fin.faites) { dire.push(fin.entre ? { titre: 'laquelle ? ' + fin.entre.join(', '), corps: 'RIEN N’EST COCHÉ', le: x.id } : { titre: 'pas dans ta liste : ' + x.texte, corps: 'RIEN N’EST COCHÉ', le: x.id }); continue; }
         const soir = new Date(x.at).setHours(24, 0, 0, 0); let reste = '';

@@ -980,6 +980,7 @@
     ['lieu', () => miennes_().filter(t => !t.fait && (t.ou || supposer(t).ou)).length > 3, 'tu es où ?', 'touche le lieu : la liste s’y adapte', 'lieu'],
     ['energie', () => miennes_().filter(t => !t.fait && (t.nrj || supposer(t).nrj)).length > 6, 'fatigué ?', 'touche l’éclair : énergie basse', 'energie'],
     ['deplacer', () => { const n = new Date(), c = {}; for (const t of miennes_()) if (!t.fait) { const k = leGroupe(t, n); c[k] = (c[k] || 0) + 1; } return Object.values(c).some(x => x > 3); }, 'l’ordre ne te va pas ?', 'maintiens une tâche, puis déplace-la'],
+    ['bouton', () => !!RACCOURCI && !sansIphone() && !S.vus.recu && miennes_().length + (S.parties || []).length > 9, 'noter sans ouvrir l’appli ?', 'dans les paramètres : bouton à faire', 'regler'],
     ['dates', () => datees().length > 2, 'ce qui a un jour, dans l’ordre', 'touche le calendrier, en haut à gauche', 'dates'],
     ['plier', () => $('liste').scrollHeight > $('liste').clientHeight + 40 && $('liste').querySelectorAll('.jourtitre').length > 1, 'la liste est longue ?', 'touche un titre pour replier son groupe'],
     ['choisir', () => miennes_().filter(t => !t.fait).length > 6, 'plusieurs d’un coup ?', 'maintiens une tâche, puis touche les autres']];
@@ -990,7 +991,7 @@
   function bientot() { clearTimeout(quand_c); quand_c = setTimeout(suggerer, 5000); }
   function suggerer() {
     if (S.taches.some(t => t.tuto) || Date.now() - (S.vus.conseil || 0) < 36e5) return; const c = CONSEILS.find(([k, si]) => !dejaSu(k) && si()); if (!c) return;
-    if (ouverte || cherche || dates || choisies || montre || pose || tenue || ecoute || mot.value.trim() || document.activeElement === mot || document.hidden || S.tps || S.lieu || S.nrj || $('guide').classList.contains('vu') || !['mesure', 'fiche', 'cadran', 'apporter', 'installer', 'alerte'].every(x => $(x).hidden)) return bientot();
+    if (ouverte || cherche || dates || choisies || montre || pose || tenue || ecoute || mot.value.trim() || document.activeElement === mot || document.hidden || S.tps || S.lieu || S.nrj || $('guide').classList.contains('vu') || !['mesure', 'fiche', 'volee', 'cadran', 'apporter', 'installer', 'alerte'].every(x => $(x).hidden)) return bientot();
     const [k, , a, b, x] = c; (S.vus.dits ??= {})[k] = 1; S.vus.conseil = Date.now(); garder(); clearTimeout(quand_c);
     if (k !== 'droite') return dureeGuide(a, b, x); const li = $('liste').querySelector('li:not(.fait, .jourtitre)'); if (li) bouger(li, 'droite').then(() => { if (li.isConnected && !pose && !ouverte) bouger(li, 'gauche'); });
   }
@@ -1196,13 +1197,18 @@
   $('notifs').onclick = async () => { if (!Reveil.possible) return; if (S.notifs && Reveil.permis()) { S.notifs = false; garder(); await Reveil.taire(); reglages(); } else await autoriser(true); };
   // ---------- le bouton « noter » : une phrase dite à l'écran verrouillé, et elle est dans la liste
   const sansIphone = () => !Reveil.iphone || !Reveil.ouvrable || !Reveil.possible;
+  // le raccourci tout fait, à ajouter d'un toucher ; il demande l'adresse, déjà copiée
+  const RACCOURCI = 'https://www.icloud.com/shortcuts/07922a4201774a45aa813292059c665c', monAdresse = { a: '' }; let recue = '', guet;
+  const direRecu = () => { const p = $('volrecu'); p.textContent = recue ? 'reçu : ' + recue : S.vus.recu ? 'ça marche' : 'rien reçu pour l’instant'; p.classList.toggle('oui', !!(recue || S.vus.recu)); };
+  function fermerBouton() { clearInterval(guet); $('volee').hidden = true; }
   $('auvol').onclick = async () => {
-    const v = $('volee'); if (!v.hidden) { v.hidden = true; $('auvol').setAttribute('aria-expanded', false); return; }
-    if (!await Reveil.bouton()) { $('auvol').lastChild.textContent = 'un instant'; if (!(S.notifs && Reveil.permis())) await autoriser(true); try { await Reveil.creerBouton(); listeAuBouton(); } catch (e) { reglages(); $('pourquoi').textContent = 'il faut internet pour créer le bouton. recommence dans un moment.'; return; } }
-    v.hidden = false; $('auvol').setAttribute('aria-expanded', true); $('volcopie').lastChild.textContent = ''; reglages();
+    let a = await Reveil.bouton(); if (!a) { $('auvol').lastChild.textContent = 'un instant'; if (!(S.notifs && Reveil.permis())) await autoriser(true); try { a = await Reveil.creerBouton(); listeAuBouton(); } catch (e) { reglages(); $('pourquoi').textContent = 'il faut internet pour créer le bouton. recommence dans un moment.'; return; } }
+    monAdresse.a = a; recue = ''; $('volajout').hidden = !RACCOURCI; $('volajout').href = RACCOURCI || '#'; $('volcopie').lastChild.textContent = ''; direRecu(); $('volee').hidden = false; $('volee').scrollTop = 0; reglages(); clearInterval(guet); guet = setInterval(() => { if (!document.hidden) relever(); }, 4000);
   };
+  $('fermerv').onclick = fermerBouton;
+  $('volajout').onclick = () => { Dehors.copier(monAdresse.a); }; // copiée dans le même toucher, puis le lien s'ouvre
   $('volcopie').onclick = async () => { const a = await Reveil.bouton(); $('volcopie').lastChild.textContent = a && await Dehors.copier(a) === 'copié' ? 'copiée' : 'pas possible ici'; };
-  $('volote').onclick = async () => { try { await Reveil.oterBouton(); $('volee').hidden = true; $('auvol').setAttribute('aria-expanded', false); } catch (e) { $('pourquoi').textContent = 'il faut internet pour l’enlever.'; return; } reglages(); };
+  $('volote').onclick = async () => { try { await Reveil.oterBouton(); delete S.vus.recu; garder(); fermerBouton(); } catch (e) { fermerBouton(); $('pourquoi').textContent = 'il faut internet pour l’enlever.'; return; } reglages(); };
   // une phrase arrivée se range comme si on venait de l'envoyer, au jour où elle a été dite : « demain », dit hier, c'est aujourd'hui
   function rangerPhrase({ at, texte }) {
     const m = texte.replace(/\s+/g, ' ').trim(); if (!m) return []; const quand = new Date(Math.min(at, Date.now())), avant = derniere;
@@ -1217,7 +1223,7 @@
     try {
       const l = await Reveil.arrivees(); S.prises ??= []; const neuves = l.filter(x => !S.prises.includes(x.id)); if (neuves.length) {
         const dites_ = neuves.flatMap(x => { const avant = S.taches.length; try { return rangerPhrase(x); } catch (e) { quandDit = null; if (S.taches.length > avant) return S.taches.slice(avant); derniere = null; return [creer({ mot: x.texte, q: null }, x.texte, {}, null, 0)]; } }), // quoi qu'il arrive, ce qui a été dit est dans la liste
-          faites = dites_.filter(t => t.le), cochees = dites_.filter(t => !t.le); S.prises = [...S.prises, ...neuves.map(x => x.id)].slice(-200); S.vus.arrivee = 1; eteindre(); garder(); vue = ''; if (!ouverte && !cherche) montrer(faites[0]); passer(); if (faites.length || cochees.length) agi([faites.length > 1 ? faites.length + ' tâches notées au vol' : faites.length ? 'notée au vol' : '', cochees.length ? toutFait(cochees.length, cochees.map(x => x.fait).join(', ')) : ''].filter(Boolean).join('. ')); veiller(); }
+          faites = dites_.filter(t => t.le), cochees = dites_.filter(t => !t.le); S.prises = [...S.prises, ...neuves.map(x => x.id)].slice(-200); S.vus.arrivee = S.vus.recu = 1; recue = neuves[neuves.length - 1].texte; if (!$('volee').hidden) { direRecu(); frisson(); } eteindre(); garder(); vue = ''; if (!ouverte && !cherche) montrer(faites[0]); passer(); if (faites.length || cochees.length) agi([faites.length > 1 ? faites.length + ' tâches notées au vol' : faites.length ? 'notée au vol' : '', cochees.length ? toutFait(cochees.length, cochees.map(x => x.fait).join(', ')) : ''].filter(Boolean).join('. ')); veiller(); }
       if (l.length) await Reveil.prises(l.map(x => x.id));
     } catch (e) {} releve = false;
   }

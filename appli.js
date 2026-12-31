@@ -1002,7 +1002,7 @@
     ['lieu', () => miennes_().filter(t => !t.fait && (t.ou || supposer(t).ou)).length > 3, 'tu es où ?', 'touche le lieu : la liste s’y adapte', 'lieu'],
     ['energie', () => miennes_().filter(t => !t.fait && (t.nrj || supposer(t).nrj)).length > 6, 'fatigué ?', 'touche l’éclair : énergie basse', 'energie'],
     ['deplacer', () => { const n = new Date(), c = {}; for (const t of miennes_()) if (!t.fait) { const k = leGroupe(t, n); c[k] = (c[k] || 0) + 1; } return Object.values(c).some(x => x > 3); }, 'l’ordre ne te va pas ?', 'maintiens une tâche, puis déplace-la'],
-    ['bouton', () => !!RACCOURCI && !sansIphone() && !S.vus.recu && miennes_().length + (S.parties || []).length > 9, 'noter sans ouvrir l’appli ?', 'dans les paramètres : bouton à faire', 'regler'],
+    ['bouton', () => !!RACCOURCI && !sansIphone() && !S.vus.recu && miennes_().length + (S.parties || []).length > 9, 'noter sans ouvrir l’appli ?', 'dans les paramètres : bouton to do', 'regler'],
     ['dates', () => datees().length > 2, 'ce qui a un jour, dans l’ordre', 'touche le calendrier, en haut à gauche', 'dates'],
     ['plier', () => $('liste').scrollHeight > $('liste').clientHeight + 40 && $('liste').querySelectorAll('.jourtitre').length > 1, 'la liste est longue ?', 'touche un titre pour replier son groupe'],
     ['choisir', () => miennes_().filter(t => !t.fait).length > 6, 'plusieurs d’un coup ?', 'maintiens une tâche, puis touche les autres']];
@@ -1224,7 +1224,7 @@
   // ---------- le bouton « noter » : une phrase dite à l'écran verrouillé, et elle est dans la liste
   const sansIphone = () => !Reveil.iphone || !Reveil.ouvrable || !Reveil.possible;
   // le raccourci tout fait, à ajouter d'un toucher ; il demande l'adresse, déjà copiée
-  const RACCOURCI = 'https://www.icloud.com/shortcuts/07922a4201774a45aa813292059c665c', monAdresse = { a: '' }; let recue = '', guet;
+  const RACCOURCI = 'https://www.icloud.com/shortcuts/ac4522b7fdec4f2aad775a0e0b6f952e', monAdresse = { a: '' }; let recue = '', guet;
   const direRecu = () => { const p = $('volrecu'); p.textContent = recue ? 'reçu : ' + recue : S.vus.recu ? 'ça marche' : 'rien reçu pour l’instant'; p.classList.toggle('oui', !!(recue || S.vus.recu)); };
   function fermerBouton() { clearInterval(guet); $('volee').hidden = true; }
   $('auvol').onclick = async () => {
